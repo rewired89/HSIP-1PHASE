@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useOrg } from '../auth.jsx'
-import { ago, fmtNum, sha256Hex } from '../format.js'
+import { ago, download, fmtNum, sha256Hex } from '../format.js'
 import { Badge, Card, Gate, Modal, PageHeader, Stat, useLoad, useToast } from '../ui.jsx'
 import { RecordsTable } from './Records.jsx'
 
@@ -57,6 +57,21 @@ export default function StreamDetail() {
     setChecking(true)
     try { setIntegrity(await org.get(`/streams/${sid}/integrity`)) } catch (e) { toast(e.message, 'bad') } finally { setChecking(false) }
   }
+  const downloadCheckpoints = async () => {
+    try {
+      let after = 0
+      let all = []
+      for (;;) {
+        const d = await org.get(`/streams/${sid}/checkpoints?after_seq=${after}&limit=200`)
+        if (!d.checkpoints.length) break
+        all = all.concat(d.checkpoints)
+        after = Number(d.next_after_seq)
+      }
+      if (!all.length) { toast('No checkpoints yet'); return }
+      download(`checkpoints-${st.data?.slug || sid}.json`, JSON.stringify({ checkpoints: all }, null, 2))
+      toast(`${all.length} checkpoints downloaded`)
+    } catch (e) { toast(e.message, 'bad') }
+  }
   const archive = async (archived) => {
     try { await org.patch(`/streams/${sid}`, { archived }); toast(archived ? 'Stream archived' : 'Stream restored'); st.reload() } catch (e) { toast(e.message, 'bad') }
   }
@@ -68,6 +83,7 @@ export default function StreamDetail() {
           <PageHeader title={s.name} sub={s.description || `Stream · ${s.slug}`}>
             {s.archived && <Badge>Archived</Badge>}
             <Link className="btn" to="/evidence" state={{ stream: s.id }}>Export evidence</Link>
+            <button className="btn" onClick={downloadCheckpoints}>Download checkpoints</button>
             <button className="btn" onClick={check} disabled={checking}>{checking ? 'Checking…' : 'Check integrity'}</button>
             {org.canWrite && !s.archived && !customer && <button className="btn primary" onClick={() => setTesting(true)}>Send test proof</button>}
             {customer && <span className="small muted">Your own key signs here, so the console can't send test proofs. Use an SDK.</span>}
