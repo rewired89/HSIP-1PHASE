@@ -17,6 +17,7 @@ await prove.flush()
 ```
 
 - Queued: network error, timeout, HTTP 429 or 5xx. Not queued: any other 4xx (bad key, bad input, plan limit). Those raise, because retrying cannot help.
+- The queue also drains in the background every 30 s (`flush_interval` / `flushIntervalMs`, 0 turns it off) and on `close()`. The OpenTelemetry, LangChain and OpenAI Agents integrations and the webhook relay use it automatically when you give their `Prove` a queue path, and call `close()` when they shut down. The relay answers `202 {"queued": true}` instead of `200` while the platform is down (set `HSIP_QUEUE_PATH`); without a queue it answers `502` and the sender's own retry is the only buffer.
 - Order is kept. While older records are queued, new ones join the back of the queue. After an outage the SDK backs off (1 s doubling to 60 s) so a dead platform does not stall every call for the full timeout.
 - `flush()` stops at the first outage. A record the platform rejects for good moves to `<queue_path>.rejected` and does not block the ones behind it.
 - Each queued line is fsynced. The queue holds only the SHA-256, actor, action, subject and metadata, never the record content. The file is still sensitive (it lists what happened and when); protect it like a log.

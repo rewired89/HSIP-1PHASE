@@ -11,7 +11,8 @@
 
 The record's content never leaves your process: only its SHA-256 is sent.
 
-Outage buffering (opt-in): pass `queue_path` and a record that cannot reach the
+Outage buffering (opt-in, drained every `flush_interval` seconds, default 30,
+and by `close()`): pass `queue_path` and a record that cannot reach the
 platform (network error, timeout, 429, 5xx) is appended to a local file and sent
 by `flush()` later, in order. Without `queue_path`, `record` raises. See
 docs/PROVE_OUTAGE.md for what a queued record does and does not prove.
@@ -95,7 +96,7 @@ def _is_outage(e: BaseException) -> bool:
 class Prove:
     def __init__(self, base_url: str, api_key: Optional[str] = None, timeout: float = 15.0,
                  signing_key_b64: Optional[str] = None, queue_path: Optional[str] = None,
-                 queue_max: int = 10000):
+                 queue_max: int = 10000, flush_interval: float = 30.0):
         self.base_url = base_url.rstrip("/")
         self.api_key = api_key
         self.timeout = timeout
@@ -106,8 +107,26 @@ class Prove:
         self._retry_at = 0.0
         self._backoff = 1.0
         self._count = 0
+        self._closed = threading.Event()
         if queue_path:
             self._count = len(self._read_queue())
+            if flush_interval > 0:  # so a quiet period still drains the queue
+                threading.Thread(target=self._auto_flush, args=(flush_interval,),
+                                 name="hsip-flush", daemon=True).start()
+
+    def _auto_flush(self, interval: float) -> None:
+        while not self._closed.wait(interval):
+            try:
+                if self._count and time.monotonic() >= self._retry_at:
+                    self.flush()
+            except Exception:  # noqa: BLE001
+                pass  # the queue stays on disk; the next tick tries again
+
+    def close(self) -> None:
+        """Stop the background flush and try once more to send what is queued."""
+        self._closed.set()
+        if self._queue_path and self._count:
+            self.flush()
 
     # ---- durable outage queue (one process per queue file) ----
 

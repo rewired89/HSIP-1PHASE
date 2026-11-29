@@ -10,7 +10,7 @@
 //
 // Outage buffering (opt-in): pass `queuePath` and a record that cannot reach the
 // platform (network error, timeout, 429, 5xx) is appended to a local file and sent
-// by `flush()` later, in order. Without `queuePath`, `record` throws.
+// by `flush()` later, in order (also every `flushIntervalMs`, default 30 s, and by `close()`). Without `queuePath`, `record` throws.
 // See docs/PROVE_OUTAGE.md for what a queued record does and does not prove.
 //
 //   const prove = new Prove(url, key, { queuePath: '/var/lib/myapp/hsip-queue.jsonl' })
@@ -80,14 +80,31 @@ export class Prove {
   #backoffMs = 1000
   #chain = Promise.resolve()
 
-  constructor(baseUrl, apiKey, { timeoutMs = 15000, signingKey, queuePath, queueMax = 10000 } = {}) {
+  #timer
+
+  constructor(baseUrl, apiKey, { timeoutMs = 15000, signingKey, queuePath, queueMax = 10000, flushIntervalMs = 30000 } = {}) {
     this.baseUrl = baseUrl.replace(/\/+$/, '')
     this.apiKey = apiKey
     this.timeoutMs = timeoutMs
     this.signer = signingKey ? loadSigner(signingKey) : null
     this.#queuePath = queuePath
     this.#queueMax = queueMax
-    if (queuePath) this.#lines = this.#readQueue()
+    if (queuePath) {
+      this.#lines = this.#readQueue()
+      if (flushIntervalMs > 0) {
+        // so a quiet period still drains the queue; unref so it never keeps the process alive
+        this.#timer = setInterval(() => {
+          if (this.#lines.length && Date.now() >= this.#retryAt) this.flush().catch(() => {})
+        }, flushIntervalMs)
+        this.#timer.unref()
+      }
+    }
+  }
+
+  /** Stop the background flush and try once more to send what is queued. */
+  async close() {
+    clearInterval(this.#timer)
+    if (this.#queuePath && this.#lines.length) await this.flush()
   }
 
   // ---- durable outage queue (one process per queue file) ----

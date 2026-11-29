@@ -21,6 +21,19 @@ from hsip_prove import Prove, hash_payload
 log = logging.getLogger("hsip_openai_agents")
 
 
+def _final_flush(prove) -> None:
+    """Best effort: send anything the SDK queued during an outage."""
+    try:
+        getattr(prove, "close", lambda: None)()
+    except Exception:
+        log.exception("hsip: final flush failed")
+
+
+def _note_queued(result) -> None:
+    if isinstance(result, dict) and result.get("queued"):
+        log.warning("hsip: platform unreachable, record queued locally (%s pending)", result.get("pending"))
+
+
 def _data(span: Any) -> Dict[str, Any]:
     sd = span.span_data
     try:
@@ -64,6 +77,7 @@ class HsipTracingProcessor:
     def shutdown(self):
         self._q.put(None)
         self._t.join(timeout=10)
+        _final_flush(self._prove)
 
     def _run(self):
         while True:
@@ -72,9 +86,10 @@ class HsipTracingProcessor:
                 if item is None:
                     return
                 c, action = item
-                self._prove.record(c, actor=self._actor, action=action, stream=self._stream,
-                                   subject=c["span_id"], payload_hash=hash_payload(c),
-                                   metadata={"span_id": c["span_id"], "trace_id": c["trace_id"]})
+                _note_queued(self._prove.record(
+                    c, actor=self._actor, action=action, stream=self._stream,
+                    subject=c["span_id"], payload_hash=hash_payload(c),
+                    metadata={"span_id": c["span_id"], "trace_id": c["trace_id"]}))
             except Exception:
                 log.exception("hsip: record failed")
             finally:

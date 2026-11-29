@@ -33,3 +33,20 @@ def test_failures_do_not_raise():
     p = HsipSpanProcessor(Boom())
     p.on_end(span({"hsip.record": True}))
     p.force_flush(); p.shutdown()
+
+
+def test_outage_is_queued_and_drained_on_shutdown(tmp_path):
+    from hsip_prove import Prove
+    from test_hsip_queue import Platform
+    p = Platform()
+    prove = Prove(p.url, "k", queue_path=str(tmp_path / "q"), flush_interval=0)
+    sp = HsipSpanProcessor(prove, stream="s")
+    p.mode = "down"
+    sp.on_end(span({"hsip.record": True}))
+    sp.force_flush()
+    assert prove.pending() == 1 and p.seen == []
+    p.mode = "up"
+    prove._retry_at = 0
+    sp.shutdown()  # final flush
+    assert prove.pending() == 0 and len(p.seen) == 1
+    p.srv.shutdown()

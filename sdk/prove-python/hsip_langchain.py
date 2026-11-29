@@ -27,6 +27,19 @@ except Exception:  # pragma: no cover
 log = logging.getLogger("hsip_langchain")
 
 
+def _final_flush(prove) -> None:
+    """Best effort: send anything the SDK queued during an outage."""
+    try:
+        getattr(prove, "close", lambda: None)()
+    except Exception:
+        log.exception("hsip: final flush failed")
+
+
+def _note_queued(result) -> None:
+    if isinstance(result, dict) and result.get("queued"):
+        log.warning("hsip: platform unreachable, record queued locally (%s pending)", result.get("pending"))
+
+
 class HsipCallbackHandler(_Base):
     def __init__(self, prove: Prove, *, stream: Optional[str] = None, actor: str = "langchain",
                  record_llm: bool = False, record_errors: bool = True, max_queue: int = 1000):
@@ -96,6 +109,7 @@ class HsipCallbackHandler(_Base):
     def close(self):
         self._q.put(None)
         self._t.join(timeout=10)
+        _final_flush(self._prove)
 
     def _run(self):
         while True:
@@ -104,9 +118,10 @@ class HsipCallbackHandler(_Base):
                 if item is None:
                     return
                 content, action = item
-                self._prove.record(content, actor=self._actor, action=action[:200], stream=self._stream,
-                                   subject=content["run_id"], payload_hash=hash_payload(content),
-                                   metadata={"run_id": content["run_id"]})
+                _note_queued(self._prove.record(
+                    content, actor=self._actor, action=action[:200], stream=self._stream,
+                    subject=content["run_id"], payload_hash=hash_payload(content),
+                    metadata={"run_id": content["run_id"]}))
             except Exception:
                 log.exception("hsip: record failed")
             finally:

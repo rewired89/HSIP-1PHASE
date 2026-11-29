@@ -52,6 +52,7 @@ export class HsipSpanProcessor {
           metadata: { trace_id: c.trace_id, span_id: c.span_id },
           payloadHash: hashPayload(c),
         })
+        .then((r) => { if (r?.queued) this.onError(new Error(`platform unreachable, record queued locally (${r.pending} pending)`)) })
         .catch((e) => this.onError(e))
         .finally(() => this.pending.delete(p))
       this.pending.add(p)
@@ -66,5 +67,6 @@ export class HsipSpanProcessor {
 
   async shutdown() {
     await this.forceFlush()
+    await this.prove.close?.().catch((e) => this.onError(e)) // send anything queued during an outage
   }
 }

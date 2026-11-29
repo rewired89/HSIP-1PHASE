@@ -123,3 +123,23 @@ def test_batch_during_outage_is_queued(platform, tmp_path):
     platform.mode = "down"
     out = prove.record_batch([{"record": {"n": i}, "actor": "a", "action": "x"} for i in range(3)], stream="s")
     assert all(r["queued"] for r in out) and prove.pending() == 3
+
+
+def test_background_flush_and_close_drain_the_queue(platform, tmp_path):
+    import time
+    prove = Prove(platform.url, "k", queue_path=str(tmp_path / "q"), flush_interval=0.1)
+    platform.mode = "down"
+    rec(prove, 1)
+    platform.mode = "up"
+    prove._retry_at = 0
+    for _ in range(50):
+        if prove.pending() == 0:
+            break
+        time.sleep(0.1)
+    assert prove.pending() == 0 and len(platform.seen) == 1
+    platform.mode = "down"
+    rec(prove, 2)
+    platform.mode = "up"
+    prove._retry_at = 0
+    prove.close()
+    assert prove.pending() == 0 and len(platform.seen) == 2

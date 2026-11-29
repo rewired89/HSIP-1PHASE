@@ -23,6 +23,19 @@ from hsip_prove import Prove, hash_payload
 log = logging.getLogger("hsip_otel")
 
 
+def _final_flush(prove) -> None:
+    """Best effort: send anything the SDK queued during an outage."""
+    try:
+        getattr(prove, "close", lambda: None)()
+    except Exception:
+        log.exception("hsip: final flush failed")
+
+
+def _note_queued(result) -> None:
+    if isinstance(result, dict) and result.get("queued"):
+        log.warning("hsip: platform unreachable, record queued locally (%s pending)", result.get("pending"))
+
+
 def span_content(span: Any) -> Dict[str, Any]:
     """The record that gets hashed. Keep the original spans yourself to re-derive the hash."""
     ctx = span.get_span_context() if hasattr(span, "get_span_context") else span.context
@@ -66,6 +79,7 @@ class HsipSpanProcessor:
     def shutdown(self):
         self._q.put(self._stop)
         self._t.join(timeout=10)
+        _final_flush(self._prove)
 
     def force_flush(self, timeout_millis: int = 30000) -> bool:
         self._q.join()
@@ -78,12 +92,12 @@ class HsipSpanProcessor:
                 if item is self._stop:
                     return
                 attrs = item["attributes"]
-                self._prove.record(
+                _note_queued(self._prove.record(
                     item, actor=attrs.get("hsip.actor", self._actor),
                     action=attrs.get(self._action_attr, item["name"]), stream=self._stream,
                     subject=attrs.get("hsip.subject", ""),
                     metadata={"trace_id": item["trace_id"], "span_id": item["span_id"]},
-                    payload_hash=hash_payload(item))
+                    payload_hash=hash_payload(item)))
             except Exception:
                 log.exception("hsip: record failed")
             finally:

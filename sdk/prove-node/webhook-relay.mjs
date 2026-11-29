@@ -5,6 +5,10 @@
 //   HSIP_URL=https://hsip.example.com HSIP_KEY=hsp_... HSIP_STREAM=zaps \
 //   RELAY_TOKEN=choose-a-long-secret node webhook-relay.mjs      # listens on :8787
 //
+// Set HSIP_QUEUE_PATH=/var/lib/hsip/relay-queue.jsonl to keep webhooks through an HSIP outage:
+// the relay then answers 202 {queued:true} and sends them later (docs/PROVE_OUTAGE.md).
+// Without it, an outage answers 502 and the sender's own retry is the only buffer.
+//
 // POST /record?action=invoice.approved&actor=zapier&subject=INV-42
 //   Authorization: Bearer <RELAY_TOKEN>      body: any JSON (hashed, not forwarded)
 
@@ -37,7 +41,8 @@ export function makeHandler(prove, { token, stream, maxBytes = 1_000_000 }) {
         action: url.searchParams.get('action') || 'webhook.event',
         subject: url.searchParams.get('subject') || '',
       })
-      send(200, { proof_id: r.proof_id })
+      if (r.queued) send(202, { queued: true, queue_id: r.queue_id }) // platform down: held locally, sent later
+      else send(200, { proof_id: r.proof_id })
     } catch (e) {
       send(502, { error: 'could not record' })
     }
@@ -45,7 +50,7 @@ export function makeHandler(prove, { token, stream, maxBytes = 1_000_000 }) {
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const { HSIP_URL, HSIP_KEY, HSIP_STREAM, RELAY_TOKEN, PORT = '8787' } = process.env
+  const { HSIP_URL, HSIP_KEY, HSIP_STREAM, HSIP_QUEUE_PATH, RELAY_TOKEN, PORT = '8787' } = process.env
   if (!HSIP_URL || !HSIP_KEY || !RELAY_TOKEN) throw new Error('set HSIP_URL, HSIP_KEY and RELAY_TOKEN')
-  http.createServer(makeHandler(new Prove(HSIP_URL, HSIP_KEY), { token: RELAY_TOKEN, stream: HSIP_STREAM })).listen(+PORT)
+  http.createServer(makeHandler(new Prove(HSIP_URL, HSIP_KEY, { queuePath: HSIP_QUEUE_PATH }), { token: RELAY_TOKEN, stream: HSIP_STREAM })).listen(+PORT)
 }

@@ -86,3 +86,27 @@ test('queue: unreachable platform, limit, no queuePath, batch', async () => {
   assert.ok(out.every((r) => r.queued) && b.pending() === 3)
   p.srv.close()
 })
+
+test('queue: relay answers 202 during an outage, otel shutdown drains', async () => {
+  const { makeHandler } = await import('./webhook-relay.mjs')
+  const { HsipSpanProcessor } = await import('./otel.mjs')
+  const p = await platform()
+  const prove = new Prove(p.url, 'k', { queuePath: q(), flushIntervalMs: 0 })
+  const srv = http.createServer(makeHandler(prove, { token: 't', stream: 's' }))
+  await new Promise((r) => srv.listen(0, r))
+  p.mode = 'down'
+  const r = await fetch(`http://127.0.0.1:${srv.address().port}/record?action=a.b`, { method: 'POST', headers: { authorization: 'Bearer t' }, body: '{"k":1}' })
+  assert.equal(r.status, 202)
+  assert.equal((await r.json()).queued, true)
+  const errs = []
+  const sp = new HsipSpanProcessor(prove, { stream: 's', onError: (e) => errs.push(e.message) })
+  sp.onEnd({ name: 'n', attributes: { 'hsip.record': true }, spanContext: () => ({ traceId: 'a', spanId: 'b' }) })
+  await sp.forceFlush()
+  assert.equal(prove.pending(), 2)
+  assert.ok(errs[0].includes('queued locally'))
+  p.mode = 'up'
+  await sp.shutdown()
+  assert.equal(prove.pending(), 0)
+  assert.equal(p.seen.length, 2)
+  srv.close(); p.srv.close()
+})
