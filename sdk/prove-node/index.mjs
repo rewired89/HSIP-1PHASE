@@ -7,8 +7,18 @@
 //   })
 //
 // The record's content never leaves your process: only its SHA-256 is sent.
+//
+// Outage buffering (opt-in): pass `queuePath` and a record that cannot reach the
+// platform (network error, timeout, 429, 5xx) is appended to a local file and sent
+// by `flush()` later, in order. Without `queuePath`, `record` throws.
+// See docs/PROVE_OUTAGE.md for what a queued record does and does not prove.
+//
+//   const prove = new Prove(url, key, { queuePath: '/var/lib/myapp/hsip-queue.jsonl' })
+//   await prove.record(...)   // { queued: true, ... } while the platform is down
+//   await prove.flush()       // call on a timer; also runs on the next record()
 
-import { createHash, createPrivateKey, sign as edSign } from 'node:crypto'
+import { createHash, createPrivateKey, randomUUID, sign as edSign } from 'node:crypto'
+import { appendFileSync, closeSync, fsyncSync, openSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 
 export class ProveError extends Error {
   constructor(status, code, message) {
@@ -46,12 +56,129 @@ export function eventHash(envelope) {
   return createHash('sha256').update(canonical(envelope)).digest('hex')
 }
 
+/** True when retrying later can succeed: no answer, 429 or 5xx. Other 4xx never will. */
+function isOutage(e) {
+  if (e instanceof ProveError) return e.status === 429 || e.status >= 500
+  return e?.name !== 'SyntaxError' // fetch network failure, timeout or abort
+}
+
+function appendDurable(path, text) {
+  const fd = openSync(path, 'a')
+  try {
+    appendFileSync(fd, text)
+    fsyncSync(fd)
+  } finally {
+    closeSync(fd)
+  }
+}
+
 export class Prove {
-  constructor(baseUrl, apiKey, { timeoutMs = 15000, signingKey } = {}) {
+  #queuePath
+  #queueMax
+  #lines = []
+  #retryAt = 0
+  #backoffMs = 1000
+  #chain = Promise.resolve()
+
+  constructor(baseUrl, apiKey, { timeoutMs = 15000, signingKey, queuePath, queueMax = 10000 } = {}) {
     this.baseUrl = baseUrl.replace(/\/+$/, '')
     this.apiKey = apiKey
     this.timeoutMs = timeoutMs
     this.signer = signingKey ? loadSigner(signingKey) : null
+    this.#queuePath = queuePath
+    this.#queueMax = queueMax
+    if (queuePath) this.#lines = this.#readQueue()
+  }
+
+  // ---- durable outage queue (one process per queue file) ----
+
+  #readQueue() {
+    try {
+      return readFileSync(this.#queuePath, 'utf8').split('\n').filter((l) => l.trim())
+    } catch (e) {
+      if (e.code === 'ENOENT') return []
+      throw e
+    }
+  }
+
+  /** Number of records waiting in the local queue. */
+  pending() {
+    return this.#lines.length
+  }
+
+  #enqueue(item) {
+    if (this.#lines.length >= this.#queueMax) throw new ProveError(0, 'queue_full', `local queue holds ${this.#lines.length} records; the platform is unreachable`)
+    const entry = { id: randomUUID(), queued_at_ms: Date.now(), item }
+    const line = JSON.stringify(entry)
+    appendDurable(this.#queuePath, line + '\n')
+    this.#lines.push(line)
+    return { queued: true, queue_id: entry.id, pending: this.#lines.length }
+  }
+
+  #noteOutage() {
+    this.#retryAt = Date.now() + this.#backoffMs
+    this.#backoffMs = Math.min(this.#backoffMs * 2, 60000)
+  }
+
+  #serial(fn) {
+    const run = this.#chain.then(fn, fn)
+    this.#chain = run.catch(() => {})
+    return run
+  }
+
+  /**
+   * Send queued records in order. Stops at the first outage (the rest stay queued).
+   * A record the platform rejects for good is moved to `<queuePath>.rejected` so it
+   * cannot block the ones behind it. Returns { sent, rejected, pending }.
+   */
+  flush({ maxItems } = {}) {
+    if (!this.#queuePath) return Promise.resolve({ sent: 0, rejected: 0, pending: 0 })
+    return this.#serial(() => this.#flush(maxItems))
+  }
+
+  async #flush(maxItems) {
+    let sent = 0
+    let rejected = 0
+    let done = 0
+    for (const line of this.#lines) {
+      if (maxItems !== undefined && sent >= maxItems) break
+      let item
+      try {
+        item = JSON.parse(line).item
+        if (!item) throw new Error('no item')
+      } catch {
+        appendDurable(this.#queuePath + '.rejected', JSON.stringify({ reason: 'unreadable queue line', line }) + '\n')
+        rejected++
+        done++
+        continue
+      }
+      try {
+        await this.#send(item)
+      } catch (e) {
+        if (isOutage(e)) {
+          this.#noteOutage()
+          break
+        }
+        appendDurable(this.#queuePath + '.rejected', JSON.stringify({ reason: e.message, line }) + '\n')
+        rejected++
+        done++
+        continue
+      }
+      sent++
+      done++
+      this.#backoffMs = 1000
+      this.#retryAt = 0
+    }
+    if (done) {
+      this.#lines = this.#lines.slice(done)
+      const tmp = this.#queuePath + '.tmp'
+      writeFileSync(tmp, this.#lines.map((l) => l + '\n').join(''))
+      const fd = openSync(tmp, 'r+')
+      fsyncSync(fd)
+      closeSync(fd)
+      renameSync(tmp, this.#queuePath)
+    }
+    return { sent, rejected, pending: this.#lines.length }
   }
 
   async #request(method, path, body, auth = true) {
@@ -73,9 +200,25 @@ export class Prove {
     return { ...(stream ? { stream } : {}), actor, action, subject, payload_hash, metadata }
   }
 
-  /** Record one proof. */
+  /** Record one proof. With `queuePath`, an outage queues it and resolves `{ queued: true }`. */
   async record(record, opts) {
     const item = this.#item(record, opts)
+    if (!this.#queuePath) return this.#send(item)
+    return this.#serial(async () => {
+      if (this.#lines.length && Date.now() >= this.#retryAt) await this.#flush() // older queued records go first
+      if (this.#lines.length) return this.#enqueue(item)
+      try {
+        return await this.#send(item)
+      } catch (e) {
+        if (!isOutage(e)) throw e
+        this.#noteOutage()
+        return this.#enqueue(item)
+      }
+    })
+  }
+
+  async #send(item) {
+    const opts = { stream: item.stream }
     if (!this.signer) return this.#request('POST', '/v1/ingest', item)
     for (let attempt = 0; ; attempt++) {
       const prep = await this.#request('POST', '/v1/ingest/prepare', item)
@@ -94,7 +237,7 @@ export class Prove {
     }
   }
 
-  /** Record up to 100 items in order: [{ record, actor, action, ... }]. */
+  /** Record up to 100 items in order: [{ record, actor, action, ... }]. With `queuePath`, a batch that hits an outage is queued item by item. */
   async recordBatch(items, { stream } = {}) {
     if (this.signer) {
       const results = []
@@ -109,11 +252,21 @@ export class Prove {
       }
       return results
     }
-    const out = await this.#request('POST', '/v1/ingest/batch', {
-      ...(stream ? { stream } : {}),
-      items: items.map((i) => this.#item(i.record, { ...i, stream: undefined })),
+    const payload = items.map((i) => this.#item(i.record, { ...i, stream: undefined }))
+    const post = () => this.#request('POST', '/v1/ingest/batch', { ...(stream ? { stream } : {}), items: payload })
+    if (!this.#queuePath) return (await post()).results
+    return this.#serial(async () => {
+      if (!this.#lines.length || Date.now() >= this.#retryAt) await this.#flush()
+      if (!this.#lines.length) {
+        try {
+          return (await post()).results
+        } catch (e) {
+          if (!isOutage(e)) throw e
+          this.#noteOutage()
+        }
+      }
+      return payload.map((p) => ({ ok: true, ...this.#enqueue(stream ? { ...p, stream } : p) }))
     })
-    return out.results
   }
 
   /** Fetch a bundle with a `read` key. */

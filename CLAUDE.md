@@ -44,7 +44,7 @@ Read `docs/PROVE_PLATFORM.md` (product, config, security model, honest limits) a
 ```powershell
 # Platform + verifier
 cargo test -p hsip-proof -p hsip-platform
-node --test crates/hsip-verify-web/smoke.test.mjs sdk/prove-node/integrations.test.mjs   # verifier + Node SDK
+node --test crates/hsip-verify-web/smoke.test.mjs sdk/prove-node/integrations.test.mjs sdk/prove-node/queue.test.mjs   # verifier + Node SDK
 cargo clippy -p hsip-proof -p hsip-platform --all-targets -- -D warnings
 cargo fmt -p hsip-proof -p hsip-platform
 
@@ -106,15 +106,9 @@ The owner had two older side ideas next to the original HSIP "Gatekeeper" (conse
 - **IAT (proof the Gatekeeper acted on every packet): not a new feature.** HSIP already is this at decision grain. Per-packet proof is impractical and nobody audits at that grain. The valid form is an integration recipe: log gateway or firewall allow/deny decisions as one hash per decision or flow into an HSIP stream, checked against signed permissions (`mandate.rs`). The Gatekeeper protocol becomes a customer of the proof platform. Never claim "every packet" or completeness: a proof shows a record existed unaltered, not that nothing went unlogged (checkpoints only catch sequence gaps).
 - Prior art for tamper-evident logs: Certificate Transparency, Sigstore Rekor, immudb, Guardtime KSI. Do not present the log idea as novel; the differentiators are hash-only ingest, open offline verifier, customer-held keys, mandates and evidence packs.
 
-### Open work derived from this: outage resilience (priority, not started)
+### Outage resilience (status)
 
-The real gap is data and money lost during platform outages: if `/v1/ingest` is down, the decision happened but has no proof. Not yet verified: whether `sdk/prove-python` and `sdk/prove-node` buffer. Check that first. Planned direction, SDK side only (never the crypto crates):
-
-1. Durable local queue in the SDKs, so records survive an outage and are sent when the platform returns.
-2. With customer-held keys, sign and chain locally, then sync and anchor later.
-3. Honest caveat to document: an offline record has no trusted time until anchored (`not_anchored`) and cannot be told apart from a backdated one. Time comes only from the anchor.
-4. Document a fail-open versus fail-closed choice for customers when recording is unavailable (block the action, or proceed and queue). That choice is where the money risk sits.
-5. Gateway-decision integration recipe (the IAT use case above).
+Checked 2026-11-29: the SDKs did not buffer; a failed `record` raised. Done, SDK side only: opt-in durable local queue in `sdk/prove-python` and `sdk/prove-node` (`docs/PROVE_OUTAGE.md`, including the honest caveats and the fail-open versus fail-closed choice), and the gateway-decision recipe (`docs/PROVE_GATEWAY_RECIPE.md`, tailer `hsip_gateway_tail.py`). Not done: with customer-held keys, signing and chaining locally while offline (queued records are signed at flush); cross-process queue locking; deduplication of at-least-once retries. The OTel, LangChain, OpenAI Agents and webhook-relay integrations do not yet pass `queue_path`; they work with a `Prove` the caller built with one.
 
 Context for sales honesty: the market problem (autonomous AI agents acting, record-keeping duties for high-risk AI such as EU AI Act Art. 12, check current timing) is real but early; no third-party security audit exists yet, which limits sales more than missing features.
 

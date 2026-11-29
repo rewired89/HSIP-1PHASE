@@ -7,7 +7,7 @@ A multi-tenant service businesses use to **prove what their automated systems de
 | Proof format + verifier | `crates/hsip-proof` | Open, pure, no I/O. `hsip-proof verify file.json` |
 | Platform server | `crates/hsip-platform` | Axum, SQLite (zero-config) or PostgreSQL |
 | Console | `console/` | React + Vite, embedded into the binary for releases |
-| SDKs | `sdk/prove-python`, `sdk/prove-node` | Dependency-free single files |
+| SDKs | `sdk/prove-python`, `sdk/prove-node` | Dependency-free single files; opt-in durable outage queue (`docs/PROVE_OUTAGE.md`) |
 | Format spec | `docs/PROVE_PROOF_FORMAT.md` | Enough to reimplement the verifier |
 
 The existing HSIP Phase 2 crates (`hsip-core` crypto, session, net, enterprise identity, etc.) are **not modified** by the platform; it depends only on `hsip-proof`.

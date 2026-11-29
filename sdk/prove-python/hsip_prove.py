@@ -11,6 +11,15 @@
 
 The record's content never leaves your process: only its SHA-256 is sent.
 
+Outage buffering (opt-in): pass `queue_path` and a record that cannot reach the
+platform (network error, timeout, 429, 5xx) is appended to a local file and sent
+by `flush()` later, in order. Without `queue_path`, `record` raises. See
+docs/PROVE_OUTAGE.md for what a queued record does and does not prove.
+
+    prove = Prove(url, api_key, queue_path="/var/lib/myapp/hsip-queue.jsonl")
+    prove.record(...)   # {"queued": True, ...} while the platform is down
+    prove.flush()       # call on a timer; also runs on the next record()
+
 Customer-held keys: if your organization registered its own signing key
 (Settings > Key custody), pass its private key and records are signed here,
 so the platform never holds it. Needs `pip install cryptography`.
@@ -21,8 +30,12 @@ so the platform never holds it. Needs `pip install cryptography`.
 import base64
 import hashlib
 import json
+import os
+import threading
+import time
 import urllib.error
 import urllib.request
+import uuid
 from typing import Any, Dict, Iterable, List, Optional
 
 __all__ = ["Prove", "ProveError", "hash_payload"]
@@ -71,13 +84,113 @@ def _load_signing_key(material: str):
     return Ed25519PrivateKey.from_private_bytes(base64.b64decode(material))
 
 
+def _is_outage(e: BaseException) -> bool:
+    """True when retrying the same request later can succeed: no answer from
+    the platform, 429 or 5xx. Other 4xx (bad key, bad input, plan limit) never will."""
+    if isinstance(e, ProveError):
+        return e.status == 429 or e.status >= 500
+    return isinstance(e, (urllib.error.URLError, OSError, TimeoutError))
+
+
 class Prove:
     def __init__(self, base_url: str, api_key: Optional[str] = None, timeout: float = 15.0,
-                 signing_key_b64: Optional[str] = None):
+                 signing_key_b64: Optional[str] = None, queue_path: Optional[str] = None,
+                 queue_max: int = 10000):
         self.base_url = base_url.rstrip("/")
         self.api_key = api_key
         self.timeout = timeout
         self._signer = _load_signing_key(signing_key_b64) if signing_key_b64 else None
+        self._queue_path = queue_path
+        self._queue_max = queue_max
+        self._qlock = threading.RLock()
+        self._retry_at = 0.0
+        self._backoff = 1.0
+        self._count = 0
+        if queue_path:
+            self._count = len(self._read_queue())
+
+    # ---- durable outage queue (one process per queue file) ----
+
+    def _read_queue(self) -> List[str]:
+        try:
+            with open(self._queue_path, encoding="utf-8") as f:
+                return [ln for ln in f.read().split("\n") if ln.strip()]
+        except FileNotFoundError:
+            return []
+
+    def pending(self) -> int:
+        """Number of records waiting in the local queue."""
+        return self._count
+
+    def _enqueue(self, item: Dict[str, Any]) -> Dict[str, Any]:
+        with self._qlock:
+            if self._count >= self._queue_max:
+                raise ProveError(0, "queue_full", f"local queue holds {self._count} records; the platform is unreachable")
+            entry = {"id": uuid.uuid4().hex, "queued_at_ms": int(time.time() * 1000), "item": item}
+            with open(self._queue_path, "a", encoding="utf-8") as f:
+                f.write(json.dumps(entry, separators=(",", ":")) + "\n")
+                f.flush()
+                os.fsync(f.fileno())
+            self._count += 1
+            return {"queued": True, "queue_id": entry["id"], "pending": self._count}
+
+    def _note_outage(self) -> None:
+        self._retry_at = time.monotonic() + self._backoff
+        self._backoff = min(self._backoff * 2, 60.0)
+
+    def flush(self, max_items: Optional[int] = None) -> Dict[str, int]:
+        """Send queued records in order. Stops at the first outage (the rest stay
+        queued). A record the platform rejects for good (bad input, revoked key) is
+        moved to `<queue_path>.rejected` so it cannot block the ones behind it.
+        Returns {"sent", "rejected", "pending"}. Safe to call on a timer."""
+        if not self._queue_path:
+            return {"sent": 0, "rejected": 0, "pending": 0}
+        with self._qlock:
+            lines = self._read_queue()
+            sent = rejected = 0
+            done = 0
+            for ln in lines:
+                if max_items is not None and sent >= max_items:
+                    break
+                try:
+                    entry = json.loads(ln)
+                    item = entry["item"]
+                except (ValueError, KeyError, TypeError):
+                    self._reject(ln, "unreadable queue line")
+                    rejected += 1
+                    done += 1
+                    continue
+                try:
+                    self._send(item)
+                except Exception as e:  # noqa: BLE001
+                    if _is_outage(e):
+                        self._note_outage()
+                        break
+                    self._reject(ln, str(e))
+                    rejected += 1
+                    done += 1
+                    continue
+                sent += 1
+                done += 1
+                self._backoff, self._retry_at = 1.0, 0.0
+            if done:
+                self._rewrite(lines[done:])
+            return {"sent": sent, "rejected": rejected, "pending": self._count}
+
+    def _reject(self, line: str, reason: str) -> None:
+        with open(self._queue_path + ".rejected", "a", encoding="utf-8") as f:
+            f.write(json.dumps({"reason": reason, "line": line}) + "\n")
+            f.flush()
+            os.fsync(f.fileno())
+
+    def _rewrite(self, keep: List[str]) -> None:
+        tmp = self._queue_path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.write("".join(k + "\n" for k in keep))
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, self._queue_path)
+        self._count = len(keep)
 
     def _request(self, method: str, path: str, body: Any = None, auth: bool = True) -> Any:
         headers = {"Content-Type": "application/json", "User-Agent": "hsip-prove-python/0.1"}
@@ -108,6 +221,22 @@ class Prove:
     ) -> Dict[str, Any]:
         """Record one proof. Pass `record` (hashed here) or a precomputed `payload_hash`."""
         item = self._item(record, actor, action, stream, subject, metadata, payload_hash)
+        if not self._queue_path:
+            return self._send(item)
+        with self._qlock:
+            if self._count and time.monotonic() >= self._retry_at:
+                self.flush()  # keep order: older queued records go first
+            if self._count:
+                return self._enqueue(item)
+            try:
+                return self._send(item)
+            except Exception as e:  # noqa: BLE001
+                if not _is_outage(e):
+                    raise
+                self._note_outage()
+                return self._enqueue(item)
+
+    def _send(self, item: Dict[str, Any]) -> Dict[str, Any]:
         if self._signer is None:
             return self._request("POST", "/v1/ingest", item)
         # Customer-held key: ask for the envelope, check it, sign it here, commit.
@@ -130,13 +259,13 @@ class Prove:
             except ProveError as e:
                 if e.status != 409 or attempt == 2:
                     raise
-                return self.record(record, actor=actor, action=action, stream=stream, subject=subject,
-                                   metadata=metadata, payload_hash=payload_hash)
+                return self._send(item)
 
     def record_batch(self, items: Iterable[Dict[str, Any]], stream: Optional[str] = None) -> List[Dict[str, Any]]:
         """Record up to 100 items in order. Each item takes the same keyword
         fields as `record` (`record`/`payload_hash`, `actor`, `action`, ...).
-        With a customer-held key each item is signed and committed in turn."""
+        With a customer-held key each item is signed and committed in turn.
+        With `queue_path`, a batch that hits an outage is queued item by item."""
         if self._signer is not None:
             out = []
             for i in items:
@@ -156,7 +285,19 @@ class Prove:
         body: Dict[str, Any] = {"items": payload}
         if stream:
             body["stream"] = stream
-        return self._request("POST", "/v1/ingest/batch", body)["results"]
+        if not self._queue_path:
+            return self._request("POST", "/v1/ingest/batch", body)["results"]
+        with self._qlock:
+            if not self._count or time.monotonic() >= self._retry_at:
+                self.flush()
+            if not self._count:
+                try:
+                    return self._request("POST", "/v1/ingest/batch", body)["results"]
+                except Exception as e:  # noqa: BLE001
+                    if not _is_outage(e):
+                        raise
+                    self._note_outage()
+            return [{"ok": True, **self._enqueue({**p, **({"stream": stream} if stream else {})})} for p in payload]
 
     @staticmethod
     def _item(record, actor, action, stream, subject, metadata, payload_hash) -> Dict[str, Any]:
