@@ -11,6 +11,25 @@ Guidance for Claude Code when working in this repository (HSIP-1PHASE, the produ
 5. After any build, update `CLAUDE.md` and `CODEMAP.md` if they are out of date, in the same commit as the code.
 6. Windows users: give CLI instructions in PowerShell.
 7. Do not use em dashes in text; use a comma, colon or period.
+8. **How to talk to the owner.** Solo founder, not a programmer, on a Mac with PowerShell 7. Keep answers SHORT and in plain words, no jargon. Do the work yourself where possible instead of handing over steps. Never suggest LinkedIn for outreach (the owner says it does not work). Never invent emails, customers, prices or compliance claims. Challenge ideas honestly (pros, cons, risks) and check if something already exists before building it. Reply "Fixed" after a pure fix, and "Claude.md and CODEMAP.md updated." after docs updates. No daily or background jobs on the owner's machines.
+
+## Where we are (update at the end of every session)
+
+**Product state (2026-11-30).** The HSIP proof platform is built and tested on `main`: hash-only ingest, signed chains, Merkle batches, optional OpenTimestamps, evidence packs, permissions (mandates), signed checkpoints (anti-rollback if the customer keeps them), offline Proof Check page, console (including a "Download checkpoints" button on the stream page), Python and Node SDKs with an outage queue, security hardening (access-matrix test, per-IP limits, pinned Actions). Docs: `docs/PROVE_PLATFORM.md`, `PROVE_CLAIMS.md`, `PROVE_PROOF_FORMAT.md`, `PILOT_KIT.md`, `CAPTURE_BOUNDARY_TEMPLATE.md`.
+
+**Business state.** Pre-revenue, no customers, no hosted instance (Fly.io config exists, not deployed, costs money). No independent security audit. Public landing and Proof Check are on GitHub Pages. The owner applied to OpenAI OpenWorks. Pilot offer: 60 days, one system, at least 1,000 real decisions, one evidence pack verified offline, written yes or no; first 1-3 pilots free (recommended, owner has no payment setup).
+
+**Owner's open to-dos (not Claude's):** disable the cloud routine `trig_01HGKmT6cjLguoniZ2dpfzcP` manually; decide pilot terms (free vs $500) and hosting; add contact details for the six approved prospects (Scienaptic AI, Gradient AI, Abridge, Everlaw, Exterro, Magnet Forensics, listed in the owner's `Contact_Data` file, 14 more are on hold).
+
+**Tools the owner has.** The GTM Engineer AI employee lives in `~/ai-employees/gtm-engineer` on the Mac (open with `cd ~/ai-employees/gtm-engineer; claude`); its daily jobs were removed and archived. Use `/ai-employees:hire` to make a separate copy per project.
+
+### LAST TASK (what to do when a new session opens)
+
+The checkpoint download button is done and pushed. The next job is **finding the first pilot customer**:
+1. Prospect leads found so far (no verified emails exist; do not guess addresses): the AIGovLayer design-partner form (https://tally.so/r/ZjAW45); early-stage AI agent companies in insurance, lending and healthcare (Curant.ai, Vesta, Lassie, Assort Health, Corgi); Langfuse as a possible integration partner; Indie Hackers and Product Hunt for feedback from non-coding AI builders.
+2. Look up each company's own public contact or partners page, then draft a three-line pilot message per company (customer-discovery tone: ask for a 20-minute chat, do not sell). Save drafts in `docs/outreach/` for the owner to send.
+3. Do not build new features until a pilot customer exists. Known real gaps are listed under "Known gaps" below; the hard problem is completeness (capture boundary), not more code.
+4. When this task is done, replace this section with the next one.
 
 ## Licensing
 
