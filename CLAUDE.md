@@ -25,11 +25,12 @@ Guidance for Claude Code when working in this repository (HSIP-1PHASE, the produ
 
 ### LAST TASK (what to do when a new session opens)
 
-The checkpoint download button is done and pushed. The next job is **finding the first pilot customer**:
-1. Prospect leads found so far (no verified emails exist; do not guess addresses): the AIGovLayer design-partner form (https://tally.so/r/ZjAW45); early-stage AI agent companies in insurance, lending and healthcare (Curant.ai, Vesta, Lassie, Assort Health, Corgi); Langfuse as a possible integration partner; Indie Hackers and Product Hunt for feedback from non-coding AI builders.
-2. Look up each company's own public contact or partners page, then draft a three-line pilot message per company (customer-discovery tone: ask for a 20-minute chat, do not sell). Save drafts in `docs/outreach/` for the owner to send.
-3. Do not build new features until a pilot customer exists. Known real gaps are listed under "Known gaps" below; the hard problem is completeness (capture boundary), not more code.
-4. When this task is done, replace this section with the next one.
+Outreach research is done (2026-12-01) and saved in `docs/outreach/`: `evidence.md` (pain evidence, each item tagged verified, secondary or unverified), `kill-test.md` (3 beliefs and what would disprove them), `targets.md` (top 5 by trigger with public contact routes), `drafts.md` (five interview requests plus a 5-question script). Honest finding: no hard deadline and no enforcement case for missing decision logs were found; EU high-risk dates are proposed to move to Dec 2027; free tools such as halo-record already exist. The next job is the **owner's**, not code:
+1. Owner reads `targets.md`, sends the drafts that look right (not via LinkedIn), and logs each reply with the exact quote.
+2. Claude, after each batch of calls: update `kill-test.md` with the verdict for B1, B2, B3 and rank again. Stop outreach and rethink the buyer if the pass mark in `kill-test.md` is missed.
+3. Before sending to Assort Health, read https://trust.assorthealth.com/ (not read yet). Search the Langfuse and OpenTelemetry GitHub repos directly for tamper-evident log requests.
+4. Do not build new features until a pilot customer exists.
+5. When this task is done, replace this section with the next one.
 
 ## Licensing
 
