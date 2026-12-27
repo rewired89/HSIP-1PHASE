@@ -97,7 +97,7 @@ impl Ephemeral {
     /// Generate a fresh ephemeral keypair.
     #[must_use]
     pub fn generate() -> Self {
-        let secret = EphemeralSecret::random_from_rng(OsRng);
+        let secret = EphemeralSecret::random();
         let pubkey = PublicKey::from(&secret);
         Self {
             secret: Some(secret),

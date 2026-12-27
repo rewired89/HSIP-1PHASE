@@ -1,7 +1,6 @@
 use anyhow::Result;
 use base64::Engine;
 use ed25519_dalek::{SigningKey, VerifyingKey};
-use rand::rngs::OsRng;
 
 use crate::keystore;
 
@@ -14,7 +13,11 @@ pub fn ensure_device_identity() -> Result<(SigningKey, VerifyingKey)> {
 }
 
 fn create_and_store_new_identity() -> Result<(SigningKey, VerifyingKey)> {
-    let signing_key = SigningKey::generate(&mut OsRng);
+    let signing_key = SigningKey::from_bytes(&{
+        let mut b = [0u8; 32];
+        rand::RngCore::fill_bytes(&mut rand::rngs::OsRng, &mut b);
+        b
+    });
     let verifying_key = VerifyingKey::from(&signing_key);
     keystore::save(&signing_key, &verifying_key)?;
     Ok((signing_key, verifying_key))

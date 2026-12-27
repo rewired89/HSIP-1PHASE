@@ -6,7 +6,7 @@ license-file = "../LICENSE"
 rust-version = "1.87"
 
 [dependencies]
-ed25519-dalek = { version = "2", features = ["rand_core"] }
+ed25519-dalek = { version = "3", features = ["rand_core"] }
 ed25519 = "2"          # <-- add this
 rand = "0.8"
 blake3 = "1"

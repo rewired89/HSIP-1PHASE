@@ -138,9 +138,12 @@ mod tests {
     #[test]
     fn test_entry_signing() {
         use ed25519_dalek::SigningKey;
-        use rand::rngs::OsRng;
 
-        let signing_key = SigningKey::generate(&mut OsRng);
+        let signing_key = SigningKey::from_bytes(&{
+            let mut b = [0u8; 32];
+            rand::RngCore::fill_bytes(&mut rand::rngs::OsRng, &mut b);
+            b
+        });
         let verifying_key: ed25519_dalek::VerifyingKey = (&signing_key).into();
 
         let entry = AuditEntry::new(

@@ -3,12 +3,15 @@
 //! Tests the complete flow: Message signing → API verification
 
 use ed25519_dalek::{Signer, SigningKey, VerifyingKey};
-use rand::rngs::OsRng;
 
 #[test]
 fn test_ed25519_sign_and_verify() {
     // Generate a key pair (simulating what Python SDK does)
-    let signing_key = SigningKey::generate(&mut OsRng);
+    let signing_key = SigningKey::from_bytes(&{
+        let mut b = [0u8; 32];
+        rand::RngCore::fill_bytes(&mut rand::rngs::OsRng, &mut b);
+        b
+    });
     let verifying_key = VerifyingKey::from(&signing_key);
 
     // Build canonical message format (matching Python SDK)
@@ -48,7 +51,11 @@ fn test_message_format_consistency() {
 #[test]
 fn test_hex_encoding_round_trip() {
     // Test hex encoding/decoding for signature and public key
-    let signing_key = SigningKey::generate(&mut OsRng);
+    let signing_key = SigningKey::from_bytes(&{
+        let mut b = [0u8; 32];
+        rand::RngCore::fill_bytes(&mut rand::rngs::OsRng, &mut b);
+        b
+    });
     let verifying_key = VerifyingKey::from(&signing_key);
 
     // Encode public key to hex (Python SDK does this)
@@ -65,7 +72,11 @@ fn test_hex_encoding_round_trip() {
 
 #[test]
 fn test_invalid_signature_fails() {
-    let signing_key = SigningKey::generate(&mut OsRng);
+    let signing_key = SigningKey::from_bytes(&{
+        let mut b = [0u8; 32];
+        rand::RngCore::fill_bytes(&mut rand::rngs::OsRng, &mut b);
+        b
+    });
     let verifying_key = VerifyingKey::from(&signing_key);
 
     let message = b"Test message";
@@ -81,8 +92,16 @@ fn test_invalid_signature_fails() {
 
 #[test]
 fn test_wrong_public_key_fails() {
-    let signing_key1 = SigningKey::generate(&mut OsRng);
-    let signing_key2 = SigningKey::generate(&mut OsRng);
+    let signing_key1 = SigningKey::from_bytes(&{
+        let mut b = [0u8; 32];
+        rand::RngCore::fill_bytes(&mut rand::rngs::OsRng, &mut b);
+        b
+    });
+    let signing_key2 = SigningKey::from_bytes(&{
+        let mut b = [0u8; 32];
+        rand::RngCore::fill_bytes(&mut rand::rngs::OsRng, &mut b);
+        b
+    });
     let verifying_key2 = VerifyingKey::from(&signing_key2);
 
     let message = b"Test message";

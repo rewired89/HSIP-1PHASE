@@ -6,7 +6,6 @@
 use crate::{EnterpriseError, Result, SubIdentity};
 use chrono::{DateTime, Duration, Utc};
 use ed25519_dalek::{Signature, Signer, SigningKey, Verifier, VerifyingKey};
-use rand::rngs::OsRng;
 use serde::{Deserialize, Serialize};
 
 /// Capabilities bitmask for enterprise identities
@@ -58,7 +57,11 @@ impl EnterpriseIdentity {
     ///
     /// This should be done in a secure key ceremony (HSM, air-gapped machine)
     pub fn create(domain: String, metadata: IdentityMetadata) -> Self {
-        let signing_key = SigningKey::generate(&mut OsRng);
+        let signing_key = SigningKey::from_bytes(&{
+            let mut b = [0u8; 32];
+            rand::RngCore::fill_bytes(&mut rand::rngs::OsRng, &mut b);
+            b
+        });
         let verifying_key: VerifyingKey = (&signing_key).into();
 
         Self {

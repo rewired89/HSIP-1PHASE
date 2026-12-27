@@ -239,7 +239,6 @@ pub async fn refresh_token(
 
 #[cfg(test)]
 mod tests {
-    use super::*;
 
     #[tokio::test]
     async fn test_login_success() {

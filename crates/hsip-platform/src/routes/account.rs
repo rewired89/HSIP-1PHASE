@@ -3,7 +3,6 @@
 use axum::{extract::State, http::HeaderMap, Json};
 use base64::{engine::general_purpose::STANDARD as B64, Engine as _};
 use ed25519_dalek::SigningKey;
-use rand::rngs::OsRng;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sqlx::Row;
@@ -90,7 +89,11 @@ pub async fn create_org(
             "organization name must be 2-80 characters".into(),
         ));
     }
-    let key = SigningKey::generate(&mut OsRng);
+    let key = SigningKey::from_bytes(&{
+        let mut b = [0u8; 32];
+        rand::RngCore::fill_bytes(&mut rand::rngs::OsRng, &mut b);
+        b
+    });
     let enc = crypto::encrypt_secret(&state.master_key, &key.to_bytes())?;
     let vk = B64.encode(key.verifying_key().to_bytes());
     let id = Uuid::new_v4().to_string();

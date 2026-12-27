@@ -1,7 +1,6 @@
 use blake3::Hasher;
 use data_encoding::BASE32_NOPAD;
 use ed25519_dalek::{SigningKey, VerifyingKey};
-use rand::rngs::OsRng;
 
 // Derive peer identifier (PeerID) from Ed25519 public key
 // PeerID is computed as the **first 26 Base32 characters
@@ -11,7 +10,7 @@ use rand::rngs::OsRng;
 // # use ed25519_dalek::{SigningKey, VerifyingKey};
 // # use rand::rngs::OsRng;
 // # use hsip_core::identity::peer_id_from_pubkey;
-// let sk = SigningKey::generate(&mut OsRng);
+// let sk = SigningKey::from_bytes(&{ let mut b = [0u8; 32]; rand::RngCore::fill_bytes(&mut rand::rngs::OsRng, &mut b); b });
 // let vk: VerifyingKey = (&sk).into();
 // let pid = peer_id_from_pubkey(&vk);
 // println!("PeerID = {pid}");
@@ -40,7 +39,11 @@ fn compute_blake3_hash(data: &[u8]) -> [u8; 32] {
 
 #[must_use]
 pub fn generate_keypair() -> (SigningKey, VerifyingKey) {
-    let signing_key = SigningKey::generate(&mut OsRng);
+    let signing_key = SigningKey::from_bytes(&{
+        let mut b = [0u8; 32];
+        rand::RngCore::fill_bytes(&mut rand::rngs::OsRng, &mut b);
+        b
+    });
     let verifying_key: VerifyingKey = (&signing_key).into();
     (signing_key, verifying_key)
 }

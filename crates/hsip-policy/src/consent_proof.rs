@@ -107,11 +107,14 @@ impl ConsentProof {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rand::rngs::OsRng;
 
     #[test]
     fn test_consent_proof_creation_and_verification() {
-        let user_key = SigningKey::generate(&mut OsRng);
+        let user_key = SigningKey::from_bytes(&{
+            let mut b = [0u8; 32];
+            rand::RngCore::fill_bytes(&mut rand::rngs::OsRng, &mut b);
+            b
+        });
         let message_hash = [1u8; 32];
 
         let proof = ConsentProof::create(
@@ -128,7 +131,11 @@ mod tests {
 
     #[test]
     fn test_consent_proof_tamper_detection() {
-        let user_key = SigningKey::generate(&mut OsRng);
+        let user_key = SigningKey::from_bytes(&{
+            let mut b = [0u8; 32];
+            rand::RngCore::fill_bytes(&mut rand::rngs::OsRng, &mut b);
+            b
+        });
         let message_hash = [1u8; 32];
 
         let mut proof = ConsentProof::create(

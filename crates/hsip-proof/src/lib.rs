@@ -574,7 +574,11 @@ pub const CUSTODY_DOMAIN: &str = "hsip-custody-v1";
 #[cfg(feature = "keygen")]
 #[must_use]
 pub fn generate_signing_key() -> SigningKey {
-    SigningKey::generate(&mut rand::rngs::OsRng)
+    SigningKey::from_bytes(&{
+        let mut b = [0u8; 32];
+        rand::RngCore::fill_bytes(&mut rand::rngs::OsRng, &mut b);
+        b
+    })
 }
 
 /// Rebuilds a signing key from its base64 32-byte seed.

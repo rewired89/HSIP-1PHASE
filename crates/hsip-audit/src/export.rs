@@ -120,11 +120,14 @@ mod tests {
     use super::*;
     use crate::{AuditEntry, AuditEventType};
     use ed25519_dalek::SigningKey;
-    use rand::rngs::OsRng;
 
     #[test]
     fn test_json_export() {
-        let signing_key = SigningKey::generate(&mut OsRng);
+        let signing_key = SigningKey::from_bytes(&{
+            let mut b = [0u8; 32];
+            rand::RngCore::fill_bytes(&mut rand::rngs::OsRng, &mut b);
+            b
+        });
         let mut log = AuditLog::new("test_log".to_string(), &signing_key);
 
         let entry = AuditEntry::new(
@@ -144,7 +147,11 @@ mod tests {
 
     #[test]
     fn test_csv_export() {
-        let signing_key = SigningKey::generate(&mut OsRng);
+        let signing_key = SigningKey::from_bytes(&{
+            let mut b = [0u8; 32];
+            rand::RngCore::fill_bytes(&mut rand::rngs::OsRng, &mut b);
+            b
+        });
         let mut log = AuditLog::new("test_log".to_string(), &signing_key);
 
         let entry = AuditEntry::new(
@@ -165,7 +172,11 @@ mod tests {
 
     #[test]
     fn test_export_with_proof() {
-        let signing_key = SigningKey::generate(&mut OsRng);
+        let signing_key = SigningKey::from_bytes(&{
+            let mut b = [0u8; 32];
+            rand::RngCore::fill_bytes(&mut rand::rngs::OsRng, &mut b);
+            b
+        });
         let mut log = AuditLog::new("test_log".to_string(), &signing_key);
 
         let entry = AuditEntry::new(

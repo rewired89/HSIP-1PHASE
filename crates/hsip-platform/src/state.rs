@@ -147,7 +147,11 @@ async fn load_or_create_anchor_key(pool: &AnyPool, master: &[u8]) -> Result<Sign
             .map_err(|_| anyhow!("stored anchor key has wrong length"))?;
         return Ok(SigningKey::from_bytes(&seed));
     }
-    let key = SigningKey::generate(&mut OsRng);
+    let key = SigningKey::from_bytes(&{
+        let mut b = [0u8; 32];
+        rand::RngCore::fill_bytes(&mut rand::rngs::OsRng, &mut b);
+        b
+    });
     let enc = crypto::encrypt_secret(master, &key.to_bytes())?;
     let vk = base64_std(&key.verifying_key().to_bytes());
     // Two nodes booting at once: the loser re-reads the winner's key.

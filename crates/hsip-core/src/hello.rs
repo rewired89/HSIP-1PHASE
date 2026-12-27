@@ -231,7 +231,6 @@ impl SignedHello {
 mod tests {
     use super::*;
     use ed25519_dalek::SigningKey;
-    use rand::rngs::OsRng;
 
     fn now_ms() -> u64 {
         // simple fixed timestamp for tests
@@ -240,8 +239,11 @@ mod tests {
 
     #[test]
     fn hello_sign_and_verify_roundtrip() {
-        let mut rng = OsRng;
-        let signing_key = SigningKey::generate(&mut rng);
+        let signing_key = SigningKey::from_bytes(&{
+            let mut b = [0u8; 32];
+            rand::RngCore::fill_bytes(&mut rand::rngs::OsRng, &mut b);
+            b
+        });
         let verifying_key = signing_key.verifying_key();
         let peer_id = PeerId::from_verifying_key(&verifying_key);
 
@@ -266,9 +268,16 @@ mod tests {
 
     #[test]
     fn hello_rejects_bad_signature() {
-        let mut rng = OsRng;
-        let signing_good = SigningKey::generate(&mut rng);
-        let signing_bad = SigningKey::generate(&mut rng);
+        let signing_good = SigningKey::from_bytes(&{
+            let mut b = [0u8; 32];
+            rand::RngCore::fill_bytes(&mut rand::rngs::OsRng, &mut b);
+            b
+        });
+        let signing_bad = SigningKey::from_bytes(&{
+            let mut b = [0u8; 32];
+            rand::RngCore::fill_bytes(&mut rand::rngs::OsRng, &mut b);
+            b
+        });
         let verifying_good = signing_good.verifying_key();
         let peer_id = PeerId::from_verifying_key(&verifying_good);
 
@@ -284,8 +293,11 @@ mod tests {
 
     #[test]
     fn hello_rejects_unsupported_version() {
-        let mut rng = OsRng;
-        let signing_key = SigningKey::generate(&mut rng);
+        let signing_key = SigningKey::from_bytes(&{
+            let mut b = [0u8; 32];
+            rand::RngCore::fill_bytes(&mut rand::rngs::OsRng, &mut b);
+            b
+        });
         let verifying_key = signing_key.verifying_key();
         let peer_id = PeerId::from_verifying_key(&verifying_key);
 

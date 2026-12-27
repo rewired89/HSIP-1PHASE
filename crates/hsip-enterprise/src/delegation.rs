@@ -48,7 +48,11 @@ impl SubIdentity {
         capabilities: IdentityCapabilities,
         validity_duration: Duration,
     ) -> Result<Self> {
-        let signing_key = SigningKey::generate(&mut OsRng);
+        let signing_key = SigningKey::from_bytes(&{
+            let mut b = [0u8; 32];
+            rand::RngCore::fill_bytes(&mut rand::rngs::OsRng, &mut b);
+            b
+        });
         let verifying_key: VerifyingKey = (&signing_key).into();
 
         let full_name = format!("{}/{}", parent_domain, name);
