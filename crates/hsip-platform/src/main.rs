@@ -31,7 +31,7 @@ async fn main() -> Result<()> {
         if operator {
             "enabled"
         } else {
-            "disabled (set HSP_OPERATOR_KEY)"
+            "disabled (set HSP_OPERATOR_KEY, 24+ characters)"
         }
     );
     axum::serve(

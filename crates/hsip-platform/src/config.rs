@@ -56,7 +56,23 @@ pub struct Config {
 }
 
 fn env(name: &str) -> Option<String> {
-    std::env::var(name).ok().filter(|v| !v.trim().is_empty())
+    lookup(name, |n| std::env::var(n).ok())
+}
+
+/// Settings are named `HSP_...`. The easy misspelling `HSIP_...` works too, so
+/// a mistyped name is not silently ignored; `HSP_...` wins when both are set.
+fn lookup(name: &str, get: impl Fn(&str) -> Option<String>) -> Option<String> {
+    let set = |n: &str| get(n).filter(|v| !v.trim().is_empty());
+    set(name).or_else(|| set(&format!("HSIP_{}", name.strip_prefix("HSP_")?)))
+}
+
+pub const MIN_OPERATOR_KEY_LEN: usize = 24;
+
+/// A key that is too short turns the operator console off instead of stopping
+/// the server for every customer.
+fn operator_key(raw: Option<String>) -> Option<String> {
+    raw.map(|k| k.trim().to_string())
+        .filter(|k| k.len() >= MIN_OPERATOR_KEY_LEN)
 }
 
 fn flag(name: &str, default: bool) -> bool {
@@ -86,7 +102,7 @@ impl Config {
             database_url,
             data_dir,
             master_key_hex: env("HSP_MASTER_KEY"),
-            operator_key: env("HSP_OPERATOR_KEY"),
+            operator_key: operator_key(env("HSP_OPERATOR_KEY")),
             public_url,
             signup_open: flag("HSP_SIGNUP", true),
             client_ip_header: env("HSP_CLIENT_IP_HEADER").map(|h| h.trim().to_ascii_lowercase()),
@@ -148,5 +164,33 @@ impl Config {
             stripe: None,
             fast_password_hash: true,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hsip_spelling_works_and_hsp_wins() {
+        let vars = |n: &str| match n {
+            "HSIP_OTS" => Some("1".to_string()),
+            "HSP_BIND" => Some("a".to_string()),
+            "HSIP_BIND" => Some("b".to_string()),
+            "HSP_SIGNUP" => Some("  ".to_string()),
+            _ => None,
+        };
+        assert_eq!(lookup("HSP_OTS", vars).as_deref(), Some("1"));
+        assert_eq!(lookup("HSP_BIND", vars).as_deref(), Some("a"));
+        assert_eq!(lookup("HSP_SIGNUP", vars), None);
+        assert_eq!(lookup("PORT", vars), None);
+    }
+
+    #[test]
+    fn short_operator_key_disables_the_console() {
+        assert_eq!(operator_key(Some("too-short".into())), None);
+        assert_eq!(operator_key(None), None);
+        let k = "k".repeat(MIN_OPERATOR_KEY_LEN);
+        assert_eq!(operator_key(Some(format!(" {k}\n"))), Some(k));
     }
 }

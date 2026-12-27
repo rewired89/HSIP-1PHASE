@@ -69,7 +69,7 @@ impl AppState {
     pub async fn new(cfg: Config) -> Result<Self> {
         let master = load_master_key(&cfg)?;
         if let Some(op) = &cfg.operator_key {
-            if op.len() < 24 {
+            if op.len() < crate::config::MIN_OPERATOR_KEY_LEN {
                 return Err(anyhow!("HSP_OPERATOR_KEY must be at least 24 characters"));
             }
         }

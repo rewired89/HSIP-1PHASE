@@ -24,6 +24,22 @@ function Console({ opKey, onLock }) {
   const [onlyFree, setOnlyFree] = useState(false)
   const act = async (fn, msg) => { try { await fn(); toast(msg); st.reload() } catch (e) { toast(e.message, 'bad') } }
 
+  // A rejected key must not lock the page: always offer a way to retype it.
+  if (st.error) {
+    const { status, message } = st.error
+    const why = status === 401 ? 'That operator key is not correct.'
+      : status === 404 ? 'The admin console is off: HSP_OPERATOR_KEY is not set on the server, or is shorter than 24 characters.'
+        : message
+    return (
+      <Card>
+        <div className="col" style={{ maxWidth: 420 }}>
+          <div className="err">{why}</div>
+          <div><button className="btn primary" onClick={onLock}>Try another key</button></div>
+        </div>
+      </Card>
+    )
+  }
+
   return (
     <Gate state={st}>
       {({ ov, leads }) => (
@@ -92,8 +108,9 @@ export default function Operator() {
   const [input, setInput] = useState('')
   const unlock = (e) => {
     e.preventDefault()
-    try { sessionStorage.setItem(KEY, input) } catch { /* storage blocked */ }
-    setKey(input)
+    const k = input.trim()
+    try { sessionStorage.setItem(KEY, k) } catch { /* storage blocked */ }
+    setKey(k)
   }
   const lock = () => { try { sessionStorage.removeItem(KEY) } catch { /* ignore */ } setKey(''); setInput('') }
   return (

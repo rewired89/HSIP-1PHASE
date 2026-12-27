@@ -22,7 +22,7 @@ Entries cover the HSIP platform code. The Phase 2 protocol crates are untouched 
 
 - `main.rs` boots config, `AppState`, spawns `anchor::spawn`, serves `app(state)`.
 - `lib.rs` `app(state)` = `routes::api` + console fallback (`ui::serve`) + security header layers.
-- `config.rs` `Config::from_env` (all `HSP_*`, `DATABASE_URL`, `PORT`), `Config::for_tests`.
+- `config.rs` (`lookup`: `HSP_...` names, `HSIP_...` also accepted) `Config::from_env` (all `HSP_*`, `DATABASE_URL`, `PORT`), `Config::for_tests`.
 - `state.rs` `AppState` (pool, config, master key, anchor key, org key cache, throttle). `org_signing_key(org)` decrypts and caches; `allow(bucket, limit, window)` fixed-window limiter; `sweep_throttle_if_due`. Creates the master key file (0600) and the `anchor_identity` row. mutates: `anchor_identity`. `allow` keeps at most 200,000 live rate-limit windows and refuses new keys at the cap.
 - `db.rs` `sqlite_file_url` (`sqlite:<path>`, works with Windows drive letters), `connect` (sqlx 0.9 Any; built queries use `sqlx::AssertSqlSafe`, fixed text only, runs `run_migrations`), `SCHEMA` (all tables), `now_ms`, `ms_to_iso`, `month_key`. Portability rules in header comment.
 - `crypto.rs` `encrypt_secret`/`decrypt_secret` (ChaCha20-Poly1305, HKDF), `sha256_hex`, `random_token(prefix)`, `hash_password`/`verify_password` (Argon2id), `ct_eq`.
