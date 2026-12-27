@@ -70,7 +70,8 @@ const SCHEMA: &[&str] = &[
         password_hash TEXT NOT NULL,
         created_at BIGINT NOT NULL,
         last_login_at BIGINT,
-        guest_expires_at BIGINT
+        guest_expires_at BIGINT,
+        recovery_hash TEXT
     )",
     "CREATE TABLE IF NOT EXISTS memberships (
         org_id TEXT NOT NULL,
@@ -246,6 +247,7 @@ const ADD_COLUMNS: &[&str] = &[
     "ALTER TABLE organizations ADD COLUMN stripe_subscription_id TEXT",
     "ALTER TABLE proofs ADD COLUMN signer_key TEXT",
     "ALTER TABLE users ADD COLUMN guest_expires_at BIGINT",
+    "ALTER TABLE users ADD COLUMN recovery_hash TEXT",
 ];
 
 pub async fn run_migrations(pool: &AnyPool) -> Result<()> {

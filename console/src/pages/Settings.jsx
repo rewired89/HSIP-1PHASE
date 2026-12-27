@@ -1,9 +1,37 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../api.js'
+import { RecoveryCode } from './AuthPages.jsx'
 import { useAuth, useOrg } from '../auth.jsx'
 import { fmtDate } from '../format.js'
 import { Badge, Card, CopyField, Gate, PageHeader, useLoad, useToast } from '../ui.jsx'
+
+function RecoveryCard() {
+  const { user, refresh } = useAuth()
+  const [password, setPassword] = useState('')
+  const [code, setCode] = useState('')
+  const [err, setErr] = useState('')
+  if (user?.guest_expires_at) return null
+  const run = async (e) => {
+    e.preventDefault()
+    setErr('')
+    try { setCode((await api.post('/v1/auth/recovery-code', { password })).recovery_code); setPassword(''); refresh() } catch (x) { setErr(x.message) }
+  }
+  return (
+    <Card title="Recovery code">
+      <p className="muted" style={{ marginTop: 0 }}>The code that lets you back in if you forget your password. {user?.no_recovery_code ? 'You do not have one yet.' : 'You have one. Making a new one cancels the old one.'}</p>
+      {code ? (
+        <div className="col"><RecoveryCode code={code} /><div className="note warn">Save it now: we show it only once. Lose both the password and this code, and nobody can open your account again, not even us.</div></div>
+      ) : (
+        <form className="col" style={{ maxWidth: 360 }} onSubmit={run}>
+          <label className="f">Your password<input type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></label>
+          {err && <div className="err">{err}</div>}
+          <div><button className="btn">Make a new code</button></div>
+        </form>
+      )}
+    </Card>
+  )
+}
 
 function DeleteAccount() {
   const { user, signOut } = useAuth()
@@ -121,6 +149,7 @@ export default function Settings() {
                 <button className="btn">Create</button>
               </form>
             </Card>
+            <RecoveryCard />
             <DeleteAccount />
           </div>
         )}

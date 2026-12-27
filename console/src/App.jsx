@@ -3,7 +3,7 @@ import { AuthProvider, useAuth } from './auth.jsx'
 import { Loading, ToastProvider } from './ui.jsx'
 import Shell from './Shell.jsx'
 import Landing from './pages/Landing.jsx'
-import { Claim, ForgotPassword, ResetPassword, Invite, Login, Signup } from './pages/AuthPages.jsx'
+import { Claim, ForgotByEmail, ForgotPassword, ResetPassword, Invite, Login, Signup } from './pages/AuthPages.jsx'
 import Overview from './pages/Overview.jsx'
 import Streams from './pages/Streams.jsx'
 import StreamDetail from './pages/StreamDetail.jsx'
@@ -55,6 +55,7 @@ export default function App() {
             <Route path="/login" element={<Login />} />
             <Route path="/signup" element={<Signup />} />
             <Route path="/forgot-password" element={<ForgotPassword />} />
+            <Route path="/forgot-password/email" element={<ForgotByEmail />} />
             <Route path="/reset-password" element={<ResetPassword />} />
             <Route path="/invite/:token" element={<Invite />} />
             <Route path="/verify" element={<Either><Verify /></Either>} />

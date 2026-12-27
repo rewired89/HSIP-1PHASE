@@ -104,7 +104,12 @@ export default function Shell({ children }) {
           </div>
           <Badge kind="brand">{org?.role}</Badge>
         </div>
-        <main className="content">{user?.guest_expires_at && <GuestBanner endsAt={user.guest_expires_at} />}<ErrorBoundary key={loc.pathname}>{children}</ErrorBoundary></main>
+        <main className="content">{user?.guest_expires_at && <GuestBanner endsAt={user.guest_expires_at} />}{user?.no_recovery_code && !user.guest_expires_at && loc.pathname !== '/settings' && (
+          <div className="note warn row wrap" style={{ marginBottom: 16 }}>
+            <span className="grow">You have no recovery code. Without one, a forgotten password locks you out for good.</span>
+            <Link className="btn sm primary" to="/settings">Make one</Link>
+          </div>
+        )}<ErrorBoundary key={loc.pathname}>{children}</ErrorBoundary></main>
       </div>
     </div>
   )

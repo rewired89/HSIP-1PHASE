@@ -183,6 +183,24 @@ async fn core_flow_on_postgres() {
     let (st, _) = call(&e.app, "GET", "/v1/auth/me", Some(&t.token), None).await;
     assert_eq!(st, StatusCode::UNAUTHORIZED);
 
+    // Recovery code.
+    sqlx::query("UPDATE users SET recovery_hash = $1")
+        .bind(hsip_platform::crypto::recovery_hash("PGPGP-00001"))
+        .execute(&e.state.db)
+        .await
+        .unwrap();
+    let mail: String = sqlx::Row::get(
+        &sqlx::query("SELECT u.email FROM users u JOIN memberships m ON m.user_id = u.id WHERE m.org_id = $1")
+            .bind(&t.org)
+            .fetch_one(&e.state.db)
+            .await
+            .unwrap(),
+        0,
+    );
+    let body = json!({"email": mail, "code": "pgpgp 00001", "password": "another-password-1"});
+    let (st, v) = call(&e.app, "POST", "/v1/auth/recover", None, Some(body)).await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+
     // Guest pass, expiry and account deletion.
     let (st, g) = call(&e.app, "POST", "/v1/auth/guest", None, None).await;
     assert_eq!(st, StatusCode::OK, "{g}");

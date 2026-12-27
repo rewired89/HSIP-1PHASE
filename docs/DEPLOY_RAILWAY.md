@@ -33,7 +33,7 @@ You need a domain you own: mail services only send to your customers from an add
 1. Create an account at resend.com, add your domain, and add the DNS records it shows at the place you bought the domain. Wait until it says verified.
 2. Create an API key.
 3. In Railway, **Variables**: `HSP_EMAIL_API_KEY` = the key, `HSP_EMAIL_FROM` = for example `HSIP <no-reply@yourdomain.com>`. Deploy.
-4. On the sign-in page, "Forgot your password?" now appears. Try it with your own account.
+4. On "Forgot your password?", a "Get a link by email" option now appears. Try it with your own account.
 
 ## Turn on payments (Stripe)
 

@@ -58,6 +58,42 @@ pub fn random_token(prefix: &str) -> String {
     format!("{prefix}{}", base64_url(&b))
 }
 
+/// Letters and digits that are hard to misread (no I, L, O, U).
+const CODE_ALPHABET: &[u8; 32] = b"0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+
+/// Account recovery code for a person to write down: 25 characters (125
+/// random bits) in five groups.
+pub fn recovery_code() -> String {
+    let mut b = [0u8; 25];
+    OsRng.fill_bytes(&mut b);
+    // 256 is a multiple of 32, so the remainder is unbiased.
+    let chars: Vec<u8> = b
+        .iter()
+        .map(|x| CODE_ALPHABET[usize::from(x % 32)])
+        .collect();
+    chars
+        .chunks(5)
+        .map(|c| String::from_utf8_lossy(c).to_string())
+        .collect::<Vec<_>>()
+        .join("-")
+}
+
+/// Hash of a recovery code as typed: case, spaces and dashes do not matter,
+/// and the letters people misread count as the digit they look like.
+pub fn recovery_hash(code: &str) -> String {
+    let norm: String = code
+        .to_uppercase()
+        .chars()
+        .filter(char::is_ascii_alphanumeric)
+        .map(|c| match c {
+            'O' => '0',
+            'I' | 'L' => '1',
+            c => c,
+        })
+        .collect();
+    sha256_hex(&format!("hsip-recovery/1|{norm}"))
+}
+
 fn base64_url(b: &[u8]) -> String {
     use base64::engine::general_purpose::URL_SAFE_NO_PAD;
     URL_SAFE_NO_PAD.encode(b)

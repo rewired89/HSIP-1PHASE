@@ -228,11 +228,13 @@ pub async fn signup(
     let org_id = create_org(&s, &uid, &email, &r.org_name).await?;
     record_signup_lead(&s, &org_id, &email, &r.org_name, name).await;
     let token = new_session(&s, &uid).await?;
+    let recovery_code = issue_recovery_code(&s, &uid).await?;
     Ok(Json(json!({
         "token": token,
         "user": { "id": uid, "email": email, "name": name },
         "orgs": orgs_for_user(&s, &uid).await?,
         "org_id": org_id,
+        "recovery_code": recovery_code,
     })))
 }
 
@@ -373,18 +375,43 @@ pub async fn claim(
     )
     .await;
     let token = new_session(&s, &u.id).await?;
+    let recovery_code = issue_recovery_code(&s, &u.id).await?;
     Ok(Json(json!({
         "token": token,
         "user": { "id": u.id, "email": email, "name": name },
         "orgs": orgs_for_user(&s, &u.id).await?,
         "org_id": org_id,
+        "recovery_code": recovery_code,
     })))
 }
 
 #[derive(Deserialize)]
-pub struct DeleteReq {
+pub struct PasswordReq {
     #[serde(default)]
     pub password: String,
+}
+
+/// Asks a signed-in person for their password again, a few tries at a time.
+async fn confirm_password(
+    s: &AppState,
+    u: &auth::SessionUser,
+    password: &str,
+    bucket: &str,
+) -> ApiResult<()> {
+    if !s.allow(&format!("{bucket}:{}", u.id), 5, 15 * 60_000) {
+        return Err(ApiError::TooManyRequests(
+            "too many attempts, wait a few minutes".into(),
+        ));
+    }
+    let hash: String = sqlx::query("SELECT password_hash FROM users WHERE id = $1")
+        .bind(&u.id)
+        .fetch_one(&s.db)
+        .await?
+        .try_get(0)?;
+    if !crypto::verify_password(password, &hash) {
+        return Err(ApiError::Forbidden("incorrect password".into()));
+    }
+    Ok(())
 }
 
 /// Deletes the signed-in account and every organization only this person owns.
@@ -392,23 +419,11 @@ pub struct DeleteReq {
 pub async fn delete_account(
     State(s): State<AppState>,
     headers: HeaderMap,
-    Json(r): Json<DeleteReq>,
+    Json(r): Json<PasswordReq>,
 ) -> ApiResult<Json<Value>> {
     let u = auth::session_user(&s, &headers).await?;
-    if !s.allow(&format!("delete:{}", u.id), 5, 15 * 60_000) {
-        return Err(ApiError::TooManyRequests(
-            "too many attempts, wait a few minutes".into(),
-        ));
-    }
     if u.guest_expires_at.is_none() {
-        let hash: String = sqlx::query("SELECT password_hash FROM users WHERE id = $1")
-            .bind(&u.id)
-            .fetch_one(&s.db)
-            .await?
-            .try_get(0)?;
-        if !crypto::verify_password(&r.password, &hash) {
-            return Err(ApiError::Forbidden("incorrect password".into()));
-        }
+        confirm_password(&s, &u, &r.password, "delete").await?;
     }
     removal::delete_account(&s, &u.id, &u.email, None).await?;
     if u.guest_expires_at.is_none() {
@@ -495,8 +510,13 @@ pub async fn logout(State(s): State<AppState>, headers: HeaderMap) -> ApiResult<
 
 pub async fn me(State(s): State<AppState>, headers: HeaderMap) -> ApiResult<Json<Value>> {
     let u = auth::session_user(&s, &headers).await?;
+    let has_code: Option<String> = sqlx::query("SELECT recovery_hash FROM users WHERE id = $1")
+        .bind(&u.id)
+        .fetch_one(&s.db)
+        .await?
+        .try_get(0)?;
     Ok(Json(json!({
-        "user": { "id": u.id, "email": u.email, "name": u.name, "guest_expires_at": u.guest_expires_at },
+        "user": { "id": u.id, "email": u.email, "name": u.name, "guest_expires_at": u.guest_expires_at, "no_recovery_code": has_code.is_none() },
         "orgs": orgs_for_user(&s, &u.id).await?,
     })))
 }
@@ -573,6 +593,132 @@ async fn send_reset_link(s: &AppState, email: &str) -> ApiResult<()> {
     Ok(())
 }
 
+/// Sets the password, ends every session and voids every reset link.
+async fn change_password(
+    tx: &mut sqlx::Transaction<'_, sqlx::Any>,
+    uid: &str,
+    hash: &str,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("UPDATE users SET password_hash = $1 WHERE id = $2")
+        .bind(hash)
+        .bind(uid)
+        .execute(&mut **tx)
+        .await?;
+    for sql in [
+        "DELETE FROM password_resets WHERE user_id = $1",
+        "DELETE FROM sessions WHERE user_id = $1",
+    ] {
+        sqlx::query(sql).bind(uid).execute(&mut **tx).await?;
+    }
+    Ok(())
+}
+
+async fn after_password_change(
+    s: &AppState,
+    uid: &str,
+    email: &str,
+    action: &str,
+) -> ApiResult<()> {
+    log_everywhere(s, uid, email, action).await?;
+    crate::email::send(
+        s,
+        email,
+        "Your HSIP password was changed",
+        "The password for your HSIP account was just changed and every device was signed out.\n\nIf this was not you, reset the password again now and check who can read your email.",
+    )
+    .await;
+    Ok(())
+}
+
+/// Records an account action in every organization the person belongs to.
+async fn log_everywhere(s: &AppState, uid: &str, email: &str, action: &str) -> ApiResult<()> {
+    for o in orgs_for_user(s, uid).await? {
+        audit::log(s, &o.id, &format!("user:{email}"), action, email, "").await;
+    }
+    Ok(())
+}
+
+/// Gives the account a new recovery code, replacing any earlier one. Only its
+/// hash is stored, so this is the only moment the code can be shown.
+async fn issue_recovery_code(s: &AppState, uid: &str) -> ApiResult<String> {
+    let code = crypto::recovery_code();
+    sqlx::query("UPDATE users SET recovery_hash = $1 WHERE id = $2")
+        .bind(crypto::recovery_hash(&code))
+        .bind(uid)
+        .execute(&s.db)
+        .await?;
+    Ok(code)
+}
+
+/// A signed-in person making a new recovery code. Asks for the password: a
+/// session left open must not be enough to take the account over.
+pub async fn new_recovery_code(
+    State(s): State<AppState>,
+    headers: HeaderMap,
+    Json(r): Json<PasswordReq>,
+) -> ApiResult<Json<Value>> {
+    let u = auth::session_user(&s, &headers).await?;
+    u.require_account()?;
+    confirm_password(&s, &u, &r.password, "recoverycode").await?;
+    let code = issue_recovery_code(&s, &u.id).await?;
+    log_everywhere(&s, &u.id, &u.email, "user.recovery_code_created").await?;
+    Ok(Json(json!({ "recovery_code": code })))
+}
+
+#[derive(Deserialize)]
+pub struct RecoverReq {
+    pub email: String,
+    pub code: String,
+    pub password: String,
+}
+
+/// Set a new password with the recovery code, no email needed. The code works
+/// once; the answer carries the next one.
+pub async fn recover(
+    State(s): State<AppState>,
+    headers: HeaderMap,
+    Json(r): Json<RecoverReq>,
+) -> ApiResult<Json<Value>> {
+    let ip = auth::client_ip(&headers);
+    if !s.allow(&format!("recover:{ip}"), 20, 3_600_000) {
+        return Err(ApiError::TooManyRequests(
+            "too many attempts, try again in an hour".into(),
+        ));
+    }
+    check_password(&r.password)?;
+    let email = r.email.trim().to_lowercase();
+    let old = crypto::recovery_hash(&r.code);
+    let bad = || ApiError::BadRequest("that email and recovery code do not match".into());
+    let Some(row) = sqlx::query("SELECT id FROM users WHERE email = $1 AND recovery_hash = $2")
+        .bind(&email)
+        .bind(&old)
+        .fetch_optional(&s.db)
+        .await?
+    else {
+        tracing::warn!(ip = ?ip, "recovery code rejected");
+        return Err(bad());
+    };
+    let uid: String = row.try_get(0)?;
+    let hash = crypto::hash_password(&r.password, s.cfg.fast_password_hash)?;
+    let next = crypto::recovery_code();
+    let mut tx = s.db.begin().await?;
+    // Swapping the code first makes it single use even for two requests at once.
+    let used =
+        sqlx::query("UPDATE users SET recovery_hash = $1 WHERE id = $2 AND recovery_hash = $3")
+            .bind(crypto::recovery_hash(&next))
+            .bind(&uid)
+            .bind(&old)
+            .execute(&mut *tx)
+            .await?;
+    if used.rows_affected() == 0 {
+        return Err(bad());
+    }
+    change_password(&mut tx, &uid, &hash).await?;
+    tx.commit().await?;
+    after_password_change(&s, &uid, &email, "user.recovery_code_used").await?;
+    Ok(Json(json!({ "ok": true, "recovery_code": next })))
+}
+
 #[derive(Deserialize)]
 pub struct ResetReq {
     pub token: String,
@@ -619,38 +765,9 @@ pub async fn reset_password(
     if used.rows_affected() == 0 {
         return Err(bad());
     }
-    sqlx::query("UPDATE users SET password_hash = $1 WHERE id = $2")
-        .bind(&hash)
-        .bind(&uid)
-        .execute(&mut *tx)
-        .await?;
-    sqlx::query("DELETE FROM password_resets WHERE user_id = $1")
-        .bind(&uid)
-        .execute(&mut *tx)
-        .await?;
-    sqlx::query("DELETE FROM sessions WHERE user_id = $1")
-        .bind(&uid)
-        .execute(&mut *tx)
-        .await?;
+    change_password(&mut tx, &uid, &hash).await?;
     tx.commit().await?;
-    for o in orgs_for_user(&s, &uid).await? {
-        audit::log(
-            &s,
-            &o.id,
-            &format!("user:{email}"),
-            "user.password_reset",
-            &email,
-            "",
-        )
-        .await;
-    }
-    crate::email::send(
-        &s,
-        &email,
-        "Your HSIP password was changed",
-        "The password for your HSIP account was just changed and every device was signed out.\n\nIf this was not you, reset the password again now and check who can read your email.",
-    )
-    .await;
+    after_password_change(&s, &uid, &email, "user.password_reset").await?;
     Ok(Json(json!({ "ok": true })))
 }
 
@@ -752,6 +869,7 @@ pub async fn accept_invite(
         .bind(&email)
         .fetch_optional(&s.db)
         .await?;
+    let new_account = existing.is_none();
     let (uid, name) = match existing {
         Some(u) => {
             let hash: String = u.try_get(2)?;
@@ -801,10 +919,17 @@ pub async fn accept_invite(
     )
     .await;
     let token = new_session(&s, &uid).await?;
+    // Someone who already had an account keeps the code they have.
+    let recovery_code = if new_account {
+        Some(issue_recovery_code(&s, &uid).await?)
+    } else {
+        None
+    };
     Ok(Json(json!({
         "token": token,
         "user": { "id": uid, "email": email, "name": name },
         "orgs": orgs_for_user(&s, &uid).await?,
         "org_id": org_id,
+        "recovery_code": recovery_code,
     })))
 }

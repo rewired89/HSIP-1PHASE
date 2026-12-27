@@ -40,6 +40,8 @@ pub fn api(state: AppState) -> Router {
         .route("/v1/auth/login", post(account::login))
         .route("/v1/auth/logout", post(account::logout))
         .route("/v1/auth/forgot-password", post(account::forgot_password))
+        .route("/v1/auth/recover", post(account::recover))
+        .route("/v1/auth/recovery-code", post(account::new_recovery_code))
         .route("/v1/auth/reset-password", post(account::reset_password))
         .route("/v1/auth/me", get(account::me))
         .route("/v1/auth/invite/:token", get(account::invite_preview))
