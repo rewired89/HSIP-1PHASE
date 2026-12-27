@@ -39,6 +39,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           toolchain: stable
-      - uses: rustsec/audit-check@e9159ac5f7d7d873ce074ca134da2f445c0a4a61 # v1.3.2
-        with:
-          token: ${{ secrets.GITHUB_TOKEN }}
+      # Plain cargo audit: fails on vulnerabilities, prints unmaintained/unsound notices.
+      # The rustsec/audit-check action needs `checks: write`, which this workflow does not grant.
+      - run: cargo install cargo-audit --locked
+      - run: cargo audit

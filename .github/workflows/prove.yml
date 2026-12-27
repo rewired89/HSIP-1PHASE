@@ -99,8 +99,7 @@ jobs:
         with:
           toolchain: stable
       - run: cargo install cargo-audit --locked
-      # rsa (RUSTSEC-2023-0071) is only in the lockfile via sqlx-mysql, which is not compiled here and has no patch.
-      - run: cargo audit --ignore RUSTSEC-2023-0071
+      - run: cargo audit
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
