@@ -11,7 +11,7 @@ export default function Quickstart() {
 
   return (
     <>
-      <PageHeader title="Quickstart" sub="Record your first proof in under five minutes." />
+      <PageHeader title="Quickstart" sub="For developers: connect your app and record your first proof in a few minutes." />
       <Gate state={st}>
         {(d) => {
           const stream = d.streams.find((s) => s.kind === 'user')

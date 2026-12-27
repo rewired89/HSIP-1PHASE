@@ -86,12 +86,15 @@ export default function Evidence() {
 
   return (
     <>
-      <PageHeader title="Evidence" sub="Signed, complete exports of a stream over a period, for auditors, regulators and counterparties.">
+      <PageHeader title="Evidence" sub="Pack a stretch of records into one signed file you can keep, or hand to someone who needs to check them.">
         <button className="btn primary" onClick={() => setCreating(true)}>New export</button>
       </PageHeader>
       <Gate state={st}>
         {({ exports, streams }) => (
           <div className="col" style={{ gap: 16 }}>
+            <div className="note warn">
+              <strong>Keep your own copy.</strong> We do not back up your workspace for you. Export a pack regularly, one per stream, and store it somewhere safe together with your original records: we only ever receive their fingerprints, so we cannot give the originals back. A downloaded pack can be checked without us, but it cannot be loaded back into HSIP.
+            </div>
             <div className="note">An evidence pack contains every record in the range with its signature and batch proof, plus a signed manifest listing exactly which records belong. Removing or adding a record breaks the manifest. Recipients verify it with <code>hsip-proof verify pack.json</code> or at <a href="/verify">/verify</a>.</div>
             {exports.length === 0 ? <Card><Empty title="No exports yet">Create your first pack to see what an auditor receives.</Empty></Card> : (
               <Card flush>

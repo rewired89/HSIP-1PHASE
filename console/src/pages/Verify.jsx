@@ -33,7 +33,7 @@ export default function Verify() {
 
   return (
     <>
-      <PageHeader title="Verify a proof" sub="Check any proof bundle or evidence pack. No account needed, and nothing is stored." />
+      <PageHeader title="Verify a proof" sub="Drop in a proof file to see whether it was changed after it was signed. No account needed, and nothing is stored." />
       <div className="col" style={{ gap: 16 }}>
         <Card>
           <div className="col">

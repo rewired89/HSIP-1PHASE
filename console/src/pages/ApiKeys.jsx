@@ -34,7 +34,7 @@ export default function ApiKeys() {
 
   return (
     <>
-      <PageHeader title="API keys" sub="Machine credentials for recording and reading proofs.">
+      <PageHeader title="API keys" sub="An API key is the password your app uses to talk to HSIP. Some keys can only write records, others can only read them.">
         {org.isAdmin && <button className="btn primary" onClick={() => setCreating(true)}>Create key</button>}
       </PageHeader>
       <Gate state={st}>

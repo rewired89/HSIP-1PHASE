@@ -29,7 +29,7 @@ export default function Team() {
 
   return (
     <>
-      <PageHeader title="Team" sub="Who can see and change what in this organization.">
+      <PageHeader title="Team" sub="The people who can open this workspace, and what each one may do.">
         {org.isAdmin && <button className="btn primary" onClick={() => setInviting(true)}>Invite person</button>}
       </PageHeader>
       <Gate state={st}>

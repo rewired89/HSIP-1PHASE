@@ -105,6 +105,7 @@ Scope Cargo commands with `-p`; building the whole workspace pulls in unrelated 
 - **Metric/label hygiene, rate limits**: in-memory per node (`AppState::allow`, bounded at 200,000 keys); do not claim distributed limits.
 - **Costly or outward-facing actions are throttled**: invitations (they send email), stream integrity walks and the like call `AppState::allow` before doing work. A new endpoint that sends email, walks many rows or verifies large inputs needs a limit and a test for it.
 - **Client IP**: never read `X-Forwarded-For` or any caller-supplied header. `auth::client_ip` returns the value `resolve_client_ip` computed from `HSP_CLIENT_IP_HEADER` (set to `fly-client-ip` on Fly.io) or the socket address. A new per-IP limit must use `auth::client_ip`.
+- **Console wording and menu**: the owner wants it readable by non-technical people: seven main menu items, the rest under "More" (`Shell.jsx`), and one plain sentence under each page title. Say wherever it matters that HSIP keeps no backups for customers.
 - **Console**: all server calls go through `console/src/api.js`; org-scoped calls through `useOrg()`. `Gate` children must be a single function; modals go outside it. Escape nothing by hand in JSX; the printable report (`report.rs`) escapes manually and must keep its CSP meta tag.
 
 ## Adding an API route

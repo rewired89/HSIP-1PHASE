@@ -120,6 +120,9 @@ code, .mono { font-family: var(--mono); font-size: 12.5px; }
   padding: 8px 10px; width: 100%; font: inherit; margin-bottom: 10px;
 }
 .nav-group { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: #75819a; padding: 12px 10px 4px; }
+.nav-more { display: block; width: 100%; margin-top: 8px; padding: 8px 10px; border: 0; background: none; color: #a9b4c8; font: inherit; text-align: left; cursor: pointer; border-radius: 8px; }
+.nav-more:hover:not(:disabled) { background: var(--side-active); color: #fff; }
+.nav-more:disabled { cursor: default; }
 .nav a {
   display: flex; align-items: center; gap: 10px; color: var(--side-ink); padding: 8px 10px;
   border-radius: 8px; font-weight: 500; text-decoration: none;

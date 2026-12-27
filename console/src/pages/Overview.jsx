@@ -6,10 +6,10 @@ import { AnchorBadge, BarChart, Card, Empty, Gate, Meter, PageHeader, Stat, useL
 
 function Checklist({ data, streams, keys }) {
   const steps = [
-    ['Create a stream', 'A stream is one hash chain, usually one system or workflow.', streams > 0, '/streams'],
-    ['Create an API key', 'Scoped to ingest, optionally bound to one stream.', keys > 0, '/api-keys'],
-    ['Record your first proof', 'Use the quickstart snippet or send a test proof from a stream.', data.total_proofs > 0, '/quickstart'],
-    ['Export evidence', 'Generate a signed pack and verify it offline.', false, '/evidence'],
+    ['Create a stream', 'A diary for one app or agent.', streams > 0, '/streams'],
+    ['Create an API key', 'The password your app uses to write in it.', keys > 0, '/api-keys'],
+    ['Record your first proof', 'Copy the example, or send a test from the stream page.', data.total_proofs > 0, '/quickstart'],
+    ['Save your own copy', 'Export a signed pack and keep it. We do not back up your workspace for you.', false, '/evidence'],
   ]
   return (
     <Card title="Get started">
@@ -41,7 +41,7 @@ export default function Overview() {
 
   return (
     <>
-      <PageHeader title="Overview" sub="Activity across your proof streams">
+      <PageHeader title="Overview" sub="A quick look at what your apps and agents have recorded.">
         <Link className="btn" to="/verify">Verify a proof</Link>
         <Link className="btn primary" to="/evidence">Export evidence</Link>
       </PageHeader>

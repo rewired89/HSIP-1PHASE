@@ -88,7 +88,7 @@ export function RecordsTable({ streamId, showStreamFilter, reloadKey }) {
 export default function Records() {
   return (
     <>
-      <PageHeader title="Records" sub="Every proof recorded across your streams" />
+      <PageHeader title="Records" sub="Every line from all your diaries in one list. Open one to see its details or share it." />
       <RecordsTable showStreamFilter />
     </>
   )

@@ -68,7 +68,7 @@ export default function Settings() {
 
   return (
     <>
-      <PageHeader title="Settings" sub="Organization identity and signing keys." />
+      <PageHeader title="Settings" sub="Your workspace name, the key that signs your records, and deleting your account." />
       <Gate state={st}>
         {(d) => (
           <div className="col" style={{ gap: 16 }}>

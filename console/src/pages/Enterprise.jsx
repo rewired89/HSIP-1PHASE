@@ -54,7 +54,7 @@ export default function Enterprise() {
 
   return (
     <>
-      <PageHeader title="Enterprise" sub="Everything we offer beyond the self-service plans. Pick what matters and we will follow up.">
+      <PageHeader title="Enterprise" sub="Extra help for larger companies. Pick what matters and we will follow up.">
         {signedIn ? (
           <>
             <Link className="btn" to="/billing">Compare plans</Link>

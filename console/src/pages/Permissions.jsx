@@ -93,7 +93,7 @@ export default function Permissions() {
   }
   return (
     <>
-      <PageHeader title="Permissions" sub="Say what an agent may do, then see which recorded actions fall outside it.">
+      <PageHeader title="Permissions" sub="Write down what an agent is allowed to do, then see which recorded actions broke the rules. It reports, it does not stop the agent.">
         {org.canWrite && <button className="btn primary" onClick={() => setAdding(true)}>Add permission</button>}
       </PageHeader>
       <Gate state={st}>

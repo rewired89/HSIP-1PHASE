@@ -34,7 +34,7 @@ export default function Billing() {
 
   return (
     <>
-      <PageHeader title="Plan & usage" sub="What you have used this period and what each plan includes." />
+      <PageHeader title="Plan & usage" sub="How much you have used this month, and what each plan gives you." />
       <Gate state={st}>
         {({ u, plans, billing }) => {
           const cur = u.plan

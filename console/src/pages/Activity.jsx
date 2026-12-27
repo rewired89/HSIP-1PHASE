@@ -7,7 +7,7 @@ export default function Activity() {
   const st = useLoad(() => org.get('/streams'), [org.id])
   return (
     <>
-      <PageHeader title="Audit trail" sub="Our own actions on your account (sign-ins, key and team changes, exports) are recorded as signed, chained proofs in your system stream, using the same machinery you are buying." />
+      <PageHeader title="Audit trail" sub="What happened in your account: sign-ins, new keys, team changes and exports. These are signed records too." />
       <Gate state={st}>
         {(d) => {
           const sys = d.streams.find((s) => s.kind === 'system')

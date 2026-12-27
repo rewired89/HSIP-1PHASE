@@ -5,26 +5,27 @@ import Icon, { Logo } from './icons.jsx'
 import { Badge, ErrorBoundary } from './ui.jsx'
 
 const NAV = [
-  ['Workspace', [
-    ['/', 'Overview', 'home', true],
-    ['/streams', 'Streams', 'stream'],
-    ['/records', 'Records', 'list'],
-    ['/evidence', 'Evidence', 'doc'],
-    ['/permissions', 'Permissions', 'shield'],
-    ['/verify', 'Verify', 'shield'],
-    ['/activity', 'Audit trail', 'check'],
-  ]],
-  ['Developers', [
-    ['/quickstart', 'Quickstart', 'code'],
-    ['/api-keys', 'API keys', 'key'],
-  ]],
-  ['Organization', [
-    ['/team', 'Team', 'users'],
-    ['/billing', 'Plan & usage', 'card'],
-    ['/enterprise', 'Enterprise', 'op'],
-    ['/settings', 'Settings', 'cog'],
-  ]],
+  ['/', 'Overview', 'home', true],
+  ['/streams', 'Streams', 'stream'],
+  ['/records', 'Records', 'list'],
+  ['/evidence', 'Evidence', 'doc'],
+  ['/verify', 'Verify', 'shield'],
+  ['/quickstart', 'Quickstart', 'code'],
+  ['/settings', 'Settings', 'cog'],
 ]
+const MORE = [
+  ['/api-keys', 'API keys', 'key'],
+  ['/team', 'Team', 'users'],
+  ['/billing', 'Plan & usage', 'card'],
+  ['/permissions', 'Permissions', 'shield'],
+  ['/activity', 'Audit trail', 'check'],
+  ['/enterprise', 'Enterprise', 'op'],
+]
+const NavItem = ([to, label, icon, end]) => (
+  <NavLink key={to} to={to} end={!!end} className={({ isActive }) => (isActive ? 'active' : '')}>
+    <Icon name={icon} />{label}
+  </NavLink>
+)
 
 function useTheme() {
   const [theme, setTheme] = useState(() => {
@@ -55,6 +56,10 @@ export default function Shell({ children }) {
   const loc = useLocation()
   const nav = useNavigate()
   useEffect(() => setOpen(false), [loc.pathname])
+  const [more, setMore] = useState(false)
+  // The section stays open while you are on one of its pages.
+  const inMore = MORE.some(([to]) => loc.pathname.startsWith(to))
+  const showMore = more || inMore
   const hasOperator = (() => { try { return !!sessionStorage.getItem('hsip_operator') } catch { return false } })()
 
   return (
@@ -69,16 +74,11 @@ export default function Shell({ children }) {
           <div className="orgpick" style={{ fontWeight: 600 }}>{org?.name}</div>
         )}
         <nav className="nav">
-          {NAV.map(([group, items]) => (
-            <div key={group}>
-              <div className="nav-group">{group}</div>
-              {items.map(([to, label, icon, end]) => (
-                <NavLink key={to} to={to} end={!!end} className={({ isActive }) => (isActive ? 'active' : '')}>
-                  <Icon name={icon} />{label}
-                </NavLink>
-              ))}
-            </div>
-          ))}
+          {NAV.map(NavItem)}
+          <button className="nav-more" aria-expanded={showMore} aria-controls="nav-more" disabled={inMore} onClick={() => setMore((m) => !m)}>
+            {showMore ? '▾' : '▸'} More
+          </button>
+          {showMore && <div id="nav-more">{MORE.map(NavItem)}</div>}
           {hasOperator && (
             <div>
               <div className="nav-group">Platform</div>

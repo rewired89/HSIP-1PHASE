@@ -27,7 +27,7 @@ export default function Streams() {
 
   return (
     <>
-      <PageHeader title="Streams" sub="A stream is one independent hash chain: usually one system, model or workflow.">
+      <PageHeader title="Streams" sub="A stream is a diary for one app or agent. Each new line is linked to the one before it, so a changed line shows up when checked.">
         {org.canWrite && <button className="btn primary" onClick={() => setCreating(true)}>New stream</button>}
       </PageHeader>
       <Gate state={st}>
