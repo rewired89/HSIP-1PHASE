@@ -22,9 +22,9 @@ pub enum RejectionReason {
 /// Action to take on rejection
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum RejectionAction {
-    SilentDrop,           // Drop without notification
-    ShowWarning,          // Show "UNVERIFIED" warning
-    QuarantineForReview,  // Hold for manual review
+    SilentDrop,          // Drop without notification
+    ShowWarning,         // Show "UNVERIFIED" warning
+    QuarantineForReview, // Hold for manual review
 }
 
 /// Rejection handler configuration
@@ -81,20 +81,22 @@ impl RejectionHandler {
 
     /// Check if rejection should be logged
     pub fn should_log(&self, reason: RejectionReason) -> bool {
-        self.config.log_rejections || matches!(
-            reason,
-            RejectionReason::SuspiciousBehavior
-                | RejectionReason::InvalidSignature
-                | RejectionReason::RevokedKey
-        )
+        self.config.log_rejections
+            || matches!(
+                reason,
+                RejectionReason::SuspiciousBehavior
+                    | RejectionReason::InvalidSignature
+                    | RejectionReason::RevokedKey
+            )
     }
 
     /// Check if security team should be notified
     pub fn should_notify_security(&self, reason: RejectionReason) -> bool {
-        self.config.notify_security_team && matches!(
-            reason,
-            RejectionReason::SuspiciousBehavior | RejectionReason::RevokedKey
-        )
+        self.config.notify_security_team
+            && matches!(
+                reason,
+                RejectionReason::SuspiciousBehavior | RejectionReason::RevokedKey
+            )
     }
 
     /// Get user-friendly rejection message
@@ -105,17 +107,15 @@ impl RejectionHandler {
                 RejectionReason::ConsentDenied => {
                     "You have not granted permission for this type of message."
                 }
-                RejectionReason::PolicyViolation => {
-                    "This message violates your security policy."
-                }
+                RejectionReason::PolicyViolation => "This message violates your security policy.",
                 RejectionReason::RateLimitExceeded => {
                     "Too many messages from this sender. Some messages were blocked."
                 }
                 _ => "This message could not be verified.",
             }),
-            RejectionAction::QuarantineForReview => Some(
-                "This message has been flagged for security review."
-            ),
+            RejectionAction::QuarantineForReview => {
+                Some("This message has been flagged for security review.")
+            }
         }
     }
 }
@@ -155,7 +155,9 @@ mod tests {
         let handler = RejectionHandler::default();
 
         assert!(handler.user_message(RejectionReason::NoSignature).is_none());
-        assert!(handler.user_message(RejectionReason::ConsentDenied).is_some());
+        assert!(handler
+            .user_message(RejectionReason::ConsentDenied)
+            .is_some());
     }
 
     #[test]

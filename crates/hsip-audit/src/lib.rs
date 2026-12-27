@@ -8,14 +8,14 @@
 #![allow(clippy::doc_markdown)]
 
 pub mod entry;
-pub mod log;
 pub mod export;
+pub mod log;
 pub mod merkle;
 
 pub use entry::{AuditEntry, AuditEventType, VerificationResult};
-pub use log::{AuditLog, AuditError};
-pub use export::{ExportFormat, AuditExporter};
-pub use merkle::{MerkleTree, MerkleProof};
+pub use export::{AuditExporter, ExportFormat};
+pub use log::{AuditError, AuditLog};
+pub use merkle::{MerkleProof, MerkleTree};
 
 use thiserror::Error;
 

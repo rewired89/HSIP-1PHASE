@@ -2,8 +2,8 @@
 //!
 //! Main engine for evaluating consent policies
 
-use crate::{ConsentPolicy, ConsentProof, ConsentRule, PolicyError, Result};
 use crate::rules::MessageContext;
+use crate::{ConsentPolicy, ConsentProof, ConsentRule, PolicyError, Result};
 use std::collections::HashMap;
 
 /// Policy check result
@@ -118,7 +118,9 @@ impl ConsentPolicyEngine {
     /// Revoke a policy
     pub fn revoke_policy(&mut self, user_id: &str, sender_domain: &str) -> Result<()> {
         let key = Self::policy_key(user_id, sender_domain);
-        let policy = self.policies.get_mut(&key)
+        let policy = self
+            .policies
+            .get_mut(&key)
             .ok_or_else(|| PolicyError::PolicyNotFound(key.clone()))?;
 
         policy.revoke();
@@ -207,7 +209,9 @@ mod tests {
         engine.add_policy(policy);
         assert_eq!(engine.active_policy_count(), 1);
 
-        engine.revoke_policy("user@example.com", "bank.example.com").unwrap();
+        engine
+            .revoke_policy("user@example.com", "bank.example.com")
+            .unwrap();
         assert_eq!(engine.active_policy_count(), 0);
     }
 }

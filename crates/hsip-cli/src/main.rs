@@ -7,8 +7,8 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 use ed25519_dalek::{SigningKey, VerifyingKey};
 
 use hsip_core::consent::{
-    create_signed_request, create_signed_response, cid_hex, validate_request, validate_response, ConsentRequest,
-    ConsentResponse,
+    cid_hex, create_signed_request, create_signed_response, validate_request, validate_response,
+    ConsentRequest, ConsentResponse,
 };
 use hsip_core::identity::{generate_keypair, peer_id_from_pubkey, sk_to_hex, vk_to_hex};
 use hsip_core::keystore::{load_keypair, save_keypair};
@@ -738,9 +738,15 @@ fn main() {
                             Ok(pt) => {
                                 if let Ok(req) = serde_json::from_slice::<ConsentRequest>(&pt) {
                                     let (sk, vk) = load_keypair().expect("identity");
-                                    let resp =
-                                        create_signed_response(&sk, &vk, &req, &decision, ttl_ms, now_ms())
-                                            .expect("build resp");
+                                    let resp = create_signed_response(
+                                        &sk,
+                                        &vk,
+                                        &req,
+                                        &decision,
+                                        ttl_ms,
+                                        now_ms(),
+                                    )
+                                    .expect("build resp");
                                     let body = serde_json::to_vec(&resp).unwrap();
                                     match sess_tx.seal(AAD_CONTROL, &body) {
                                         Ok(ct2) => {

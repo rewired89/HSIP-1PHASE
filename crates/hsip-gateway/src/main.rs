@@ -5,9 +5,12 @@ use anyhow::Result;
 
 fn main() -> Result<()> {
     let gateway_config = build_gateway_configuration();
-    
-    println!("[gateway] Initializing with configuration: {:?}", gateway_config);
-    
+
+    println!(
+        "[gateway] Initializing with configuration: {:?}",
+        gateway_config
+    );
+
     run_proxy(gateway_config)
 }
 
@@ -22,8 +25,7 @@ fn build_gateway_configuration() -> Config {
 }
 
 fn read_listen_address() -> String {
-    std::env::var("HSIP_GATEWAY_LISTEN")
-        .unwrap_or_else(|_| String::from("127.0.0.1:8080"))
+    std::env::var("HSIP_GATEWAY_LISTEN").unwrap_or_else(|_| String::from("127.0.0.1:8080"))
 }
 
 fn read_timeout_configuration() -> u64 {

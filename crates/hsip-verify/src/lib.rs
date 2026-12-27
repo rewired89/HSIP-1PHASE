@@ -9,15 +9,15 @@
 
 #![allow(clippy::doc_markdown)]
 
-pub mod message_types;
-pub mod verification;
 pub mod classifier;
+pub mod message_types;
 pub mod rejection;
+pub mod verification;
 
-pub use message_types::{MessageType, MessageMetadata};
+pub use classifier::{ClassificationResult, MessageClassifier};
+pub use message_types::{MessageMetadata, MessageType};
+pub use rejection::{RejectionAction, RejectionHandler, RejectionReason};
 pub use verification::{VerificationEngine, VerificationResult};
-pub use classifier::{MessageClassifier, ClassificationResult};
-pub use rejection::{RejectionReason, RejectionAction, RejectionHandler};
 
 use thiserror::Error;
 

@@ -113,7 +113,8 @@ impl VerificationEngine {
 
         // Step 3: Verify signature
         let data = signed_msg.serialize_for_signing();
-        if let Err(_) = self.verify_signature(&signed_msg.cert_chain, &data, &signed_msg.signature) {
+        if let Err(_) = self.verify_signature(&signed_msg.cert_chain, &data, &signed_msg.signature)
+        {
             return VerificationResult::Unverified;
         }
 
@@ -125,15 +126,11 @@ impl VerificationEngine {
         VerificationResult::Verified
     }
 
-    fn verify_signature(
-        &self,
-        chain: &CertChain,
-        data: &[u8],
-        signature: &[u8; 64],
-    ) -> Result<()> {
+    fn verify_signature(&self, chain: &CertChain, data: &[u8], signature: &[u8; 64]) -> Result<()> {
         use ed25519_dalek::{Signature, Verifier, VerifyingKey};
 
-        let leaf_key = chain.leaf_public_key()
+        let leaf_key = chain
+            .leaf_public_key()
             .ok_or_else(|| VerifyError::VerificationFailed("No leaf cert".to_string()))?;
 
         let verifying_key = VerifyingKey::from_bytes(&leaf_key)
@@ -141,7 +138,8 @@ impl VerificationEngine {
 
         let sig = Signature::from_bytes(signature);
 
-        verifying_key.verify(data, &sig)
+        verifying_key
+            .verify(data, &sig)
             .map_err(|e| VerifyError::VerificationFailed(e.to_string()))?;
 
         Ok(())
@@ -162,8 +160,11 @@ impl VerificationEngine {
 mod tests {
     use super::*;
     use crate::message_types::{MessageType, Money};
-    use hsip_enterprise::{EnterpriseIdentity, IdentityCapabilities, IdentityMetadata, TrustAnchor, TrustAnchorMetadata};
     use chrono::Utc;
+    use hsip_enterprise::{
+        EnterpriseIdentity, IdentityCapabilities, IdentityMetadata, TrustAnchor,
+        TrustAnchorMetadata,
+    };
 
     #[test]
     fn test_verification_flow() {
@@ -177,11 +178,13 @@ mod tests {
 
         let root = EnterpriseIdentity::create("bank.example.com".to_string(), metadata.clone());
 
-        let sub = root.create_sub_identity(
-            "fraud-alerts",
-            IdentityCapabilities::SEND_TRANSACTION_ALERTS,
-            chrono::Duration::days(90),
-        ).unwrap();
+        let sub = root
+            .create_sub_identity(
+                "fraud-alerts",
+                IdentityCapabilities::SEND_TRANSACTION_ALERTS,
+                chrono::Duration::days(90),
+            )
+            .unwrap();
 
         // Create message
         let msg_metadata = MessageMetadata {

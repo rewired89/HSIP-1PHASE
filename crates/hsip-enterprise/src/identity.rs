@@ -5,7 +5,7 @@
 
 use crate::{EnterpriseError, Result, SubIdentity};
 use chrono::{DateTime, Duration, Utc};
-use ed25519_dalek::{SigningKey, VerifyingKey, Signer, Verifier, Signature};
+use ed25519_dalek::{Signature, Signer, SigningKey, Verifier, VerifyingKey};
 use rand::rngs::OsRng;
 use serde::{Deserialize, Serialize};
 
@@ -72,7 +72,11 @@ impl EnterpriseIdentity {
     }
 
     /// Load from secure storage (reads signing key from protected keystore)
-    pub fn load(domain: &str, signing_key_bytes: [u8; 32], metadata: IdentityMetadata) -> Result<Self> {
+    pub fn load(
+        domain: &str,
+        signing_key_bytes: [u8; 32],
+        metadata: IdentityMetadata,
+    ) -> Result<Self> {
         let signing_key = SigningKey::from_bytes(&signing_key_bytes);
         let verifying_key: VerifyingKey = (&signing_key).into();
 
@@ -93,14 +97,19 @@ impl EnterpriseIdentity {
         capabilities: IdentityCapabilities,
         validity_duration: Duration,
     ) -> Result<SubIdentity> {
-        if !self.capabilities.has(IdentityCapabilities::CREATE_SUB_IDENTITIES) {
+        if !self
+            .capabilities
+            .has(IdentityCapabilities::CREATE_SUB_IDENTITIES)
+        {
             return Err(EnterpriseError::InsufficientCapabilities {
                 required: "CREATE_SUB_IDENTITIES".to_string(),
                 actual: format!("{:?}", self.capabilities),
             });
         }
 
-        let signing_key = self.signing_key.as_ref()
+        let signing_key = self
+            .signing_key
+            .as_ref()
             .ok_or_else(|| EnterpriseError::CryptoError("No signing key available".to_string()))?;
 
         SubIdentity::new(
@@ -114,7 +123,9 @@ impl EnterpriseIdentity {
 
     /// Sign arbitrary data
     pub fn sign(&self, data: &[u8]) -> Result<[u8; 64]> {
-        let signing_key = self.signing_key.as_ref()
+        let signing_key = self
+            .signing_key
+            .as_ref()
             .ok_or_else(|| EnterpriseError::CryptoError("No signing key available".to_string()))?;
 
         let signature = signing_key.sign(data);
@@ -128,7 +139,8 @@ impl EnterpriseIdentity {
 
         let sig = Signature::from_bytes(signature);
 
-        verifying_key.verify(data, &sig)
+        verifying_key
+            .verify(data, &sig)
             .map_err(|e| EnterpriseError::InvalidSignature(e.to_string()))
     }
 
@@ -169,7 +181,8 @@ impl PublicEnterpriseIdentity {
 
         let sig = Signature::from_bytes(signature);
 
-        verifying_key.verify(data, &sig)
+        verifying_key
+            .verify(data, &sig)
             .map_err(|e| EnterpriseError::InvalidSignature(e.to_string()))
     }
 
@@ -194,10 +207,7 @@ mod tests {
             country_code: "US".to_string(),
         };
 
-        let identity = EnterpriseIdentity::create(
-            "bank.example.com".to_string(),
-            metadata,
-        );
+        let identity = EnterpriseIdentity::create("bank.example.com".to_string(), metadata);
 
         assert_eq!(identity.domain, "bank.example.com");
         assert!(identity.capabilities.has(IdentityCapabilities::ALL));
@@ -212,10 +222,7 @@ mod tests {
             country_code: "US".to_string(),
         };
 
-        let identity = EnterpriseIdentity::create(
-            "bank.example.com".to_string(),
-            metadata,
-        );
+        let identity = EnterpriseIdentity::create("bank.example.com".to_string(), metadata);
 
         let data = b"test message";
         let signature = identity.sign(data).unwrap();

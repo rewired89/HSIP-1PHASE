@@ -18,8 +18,8 @@ pub mod udp;
 
 // Network subsystem organization
 pub mod protocol {
-    pub use super::hello;
     pub use super::handshake_io;
+    pub use super::hello;
 }
 
 pub mod transport {
@@ -29,10 +29,9 @@ pub mod transport {
 
 pub mod security {
     //! Security enforcement layers
-    pub use super::guard;
     pub use super::consent_cache;
+    pub use super::guard;
 }
 
 #[cfg(feature = "metrics")]
-mod network_metrics {
-}
+mod network_metrics {}

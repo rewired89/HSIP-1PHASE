@@ -83,8 +83,8 @@ pub enum MessageType {
 /// Money amount
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Money {
-    pub amount: i64,  // in cents
-    pub currency: String,  // ISO 4217
+    pub amount: i64,      // in cents
+    pub currency: String, // ISO 4217
 }
 
 impl Money {

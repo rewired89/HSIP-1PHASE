@@ -57,7 +57,8 @@ fn test_hex_encoding_round_trip() {
 
     // Decode public key from hex (Rust API does this)
     let decoded_bytes = hex::decode(&pubkey_hex).unwrap();
-    let decoded_key = VerifyingKey::from_bytes(decoded_bytes.as_slice().try_into().unwrap()).unwrap();
+    let decoded_key =
+        VerifyingKey::from_bytes(decoded_bytes.as_slice().try_into().unwrap()).unwrap();
 
     assert_eq!(verifying_key.to_bytes(), decoded_key.to_bytes());
 }

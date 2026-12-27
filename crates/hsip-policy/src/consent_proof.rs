@@ -3,7 +3,7 @@
 //! Non-repudiable proof that user granted/denied consent for a specific message
 
 use chrono::{DateTime, Utc};
-use ed25519_dalek::{Signature, SigningKey, Signer, Verifier, VerifyingKey};
+use ed25519_dalek::{Signature, Signer, SigningKey, Verifier, VerifyingKey};
 use serde::{Deserialize, Serialize};
 
 use crate::{PolicyError, Result};
@@ -96,7 +96,8 @@ impl ConsentProof {
         let data = self.serialize_for_signing();
         let signature = Signature::from_bytes(&self.signature);
 
-        verifying_key.verify(&data, &signature)
+        verifying_key
+            .verify(&data, &signature)
             .map_err(|e| PolicyError::SignatureError(e.to_string()))?;
 
         Ok(())
@@ -118,7 +119,8 @@ mod tests {
             "policy_001".to_string(),
             ConsentDecision::Allow,
             message_hash,
-        ).unwrap();
+        )
+        .unwrap();
 
         assert_eq!(proof.decision, ConsentDecision::Allow);
         assert!(proof.verify().is_ok());
@@ -134,7 +136,8 @@ mod tests {
             "policy_001".to_string(),
             ConsentDecision::Allow,
             message_hash,
-        ).unwrap();
+        )
+        .unwrap();
 
         // Tamper with the decision
         proof.decision = ConsentDecision::Deny;

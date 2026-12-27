@@ -1,6 +1,9 @@
 //! Message Verification Handler with Ed25519 signature verification
 
-use crate::{error::{ApiError, ApiResult}, models::*};
+use crate::{
+    error::{ApiError, ApiResult},
+    models::*,
+};
 use axum::{extract::State, Json};
 use ed25519_dalek::{Signature, Verifier, VerifyingKey};
 use std::sync::Arc;
@@ -45,15 +48,15 @@ struct SignedMessageData {
     message_type: String,
     message_text: String,
     sent_at: String,
-    signature: String,      // hex-encoded
-    public_key: String,     // hex-encoded
+    signature: String,  // hex-encoded
+    public_key: String, // hex-encoded
 }
 
 /// Verify Ed25519 signature on a message
 fn verify_ed25519_signature(msg: &SignedMessageData) -> Result<(), String> {
     // Decode public key from hex
-    let public_key_bytes = hex::decode(&msg.public_key)
-        .map_err(|e| format!("Invalid public key hex: {}", e))?;
+    let public_key_bytes =
+        hex::decode(&msg.public_key).map_err(|e| format!("Invalid public key hex: {}", e))?;
 
     let verifying_key = VerifyingKey::from_bytes(
         public_key_bytes
@@ -64,8 +67,8 @@ fn verify_ed25519_signature(msg: &SignedMessageData) -> Result<(), String> {
     .map_err(|e| format!("Invalid public key: {}", e))?;
 
     // Decode signature from hex
-    let signature_bytes = hex::decode(&msg.signature)
-        .map_err(|e| format!("Invalid signature hex: {}", e))?;
+    let signature_bytes =
+        hex::decode(&msg.signature).map_err(|e| format!("Invalid signature hex: {}", e))?;
 
     let signature = Signature::from_bytes(
         signature_bytes

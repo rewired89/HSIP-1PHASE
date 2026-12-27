@@ -10,17 +10,19 @@
 
 #![allow(clippy::doc_markdown)]
 
-pub mod identity;
-pub mod delegation;
 pub mod cert_chain;
+pub mod delegation;
+pub mod identity;
 pub mod revocation;
 pub mod trust_store;
 
-pub use identity::{EnterpriseIdentity, IdentityCapabilities, IdentityMetadata, PublicEnterpriseIdentity};
-pub use delegation::{DelegationCert, SubIdentity};
 pub use cert_chain::{CertChain, CertChainValidator};
+pub use delegation::{DelegationCert, SubIdentity};
+pub use identity::{
+    EnterpriseIdentity, IdentityCapabilities, IdentityMetadata, PublicEnterpriseIdentity,
+};
 pub use revocation::{RevocationList, RevocationReason};
-pub use trust_store::{TrustStore, TrustAnchor, TrustAnchorMetadata};
+pub use trust_store::{TrustAnchor, TrustAnchorMetadata, TrustStore};
 
 use thiserror::Error;
 

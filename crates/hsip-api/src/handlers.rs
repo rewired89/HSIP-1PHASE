@@ -1,13 +1,9 @@
 //! API Request Handlers
 
+use crate::{database::Database, error::ApiResult, models::*};
 use axum::{
     extract::{Json, State},
     http::StatusCode,
-};
-use crate::{
-    error::ApiResult,
-    models::*,
-    database::Database,
 };
 use std::sync::Arc;
 
@@ -19,9 +15,7 @@ pub struct ApiState {
 }
 
 /// Health check endpoint
-pub async fn health_check(
-    State(state): State<Arc<ApiState>>,
-) -> ApiResult<Json<HealthResponse>> {
+pub async fn health_check(State(state): State<Arc<ApiState>>) -> ApiResult<Json<HealthResponse>> {
     // Check database health
     let db_healthy = state.db.health_check().await.is_ok();
     let status = if db_healthy { "healthy" } else { "degraded" };
@@ -54,18 +48,21 @@ pub async fn send_message(
         "expires_in_seconds": req.expires_in_seconds,
     });
 
-    let audit_entry_id = state.db.audit_log(
-        "message_sent",
-        None, // user_id not in request
-        None, // sender_domain not in request
-        Some(&req.recipient),
-        Some(&message_id),
-        Some(&req.message_type),
-        Some("verified"),
-        None, // signature_hex
-        None, // public_key_hex
-        Some(metadata),
-    ).await?;
+    let audit_entry_id = state
+        .db
+        .audit_log(
+            "message_sent",
+            None, // user_id not in request
+            None, // sender_domain not in request
+            Some(&req.recipient),
+            Some(&message_id),
+            Some(&req.message_type),
+            Some("verified"),
+            None, // signature_hex
+            None, // public_key_hex
+            Some(metadata),
+        )
+        .await?;
 
     Ok(Json(SendMessageResponse {
         message_id,
@@ -101,14 +98,17 @@ pub async fn grant_consent(
     );
 
     // Create consent policy in database
-    let policy_uuid = state.db.create_consent_policy(
-        &req.user_id,
-        &req.sender_domain,
-        &req.allowed_message_types,
-        req.duration_days,
-        req.max_messages_per_day,
-        None,
-    ).await?;
+    let policy_uuid = state
+        .db
+        .create_consent_policy(
+            &req.user_id,
+            &req.sender_domain,
+            &req.allowed_message_types,
+            req.duration_days,
+            req.max_messages_per_day,
+            None,
+        )
+        .await?;
 
     let policy_id = format!("policy_{}_{}", req.user_id, policy_uuid.simple());
 
@@ -120,18 +120,21 @@ pub async fn grant_consent(
         "max_messages_per_day": req.max_messages_per_day,
     });
 
-    state.db.audit_log(
-        "consent_granted",
-        Some(&req.user_id),
-        Some(&req.sender_domain),
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        Some(metadata),
-    ).await?;
+    state
+        .db
+        .audit_log(
+            "consent_granted",
+            Some(&req.user_id),
+            Some(&req.sender_domain),
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            Some(metadata),
+        )
+        .await?;
 
     Ok(Json(GrantConsentResponse {
         policy_id,
@@ -151,10 +154,10 @@ pub async fn revoke_consent(
     );
 
     // Revoke in database
-    let rows_affected = state.db.revoke_consent(
-        &req.user_id,
-        &req.sender_domain,
-    ).await?;
+    let rows_affected = state
+        .db
+        .revoke_consent(&req.user_id, &req.sender_domain)
+        .await?;
 
     // Write audit log
     let metadata = serde_json::json!({
@@ -162,18 +165,21 @@ pub async fn revoke_consent(
         "revoked_at": chrono::Utc::now(),
     });
 
-    state.db.audit_log(
-        "consent_revoked",
-        Some(&req.user_id),
-        Some(&req.sender_domain),
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        Some(metadata),
-    ).await?;
+    state
+        .db
+        .audit_log(
+            "consent_revoked",
+            Some(&req.user_id),
+            Some(&req.sender_domain),
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            Some(metadata),
+        )
+        .await?;
 
     Ok(StatusCode::OK)
 }
@@ -193,9 +199,9 @@ pub async fn export_audit(
     );
 
     // Parse dates or use defaults
-    let start_date = req.start_date.unwrap_or_else(|| {
-        chrono::Utc::now() - chrono::Duration::days(30)
-    });
+    let start_date = req
+        .start_date
+        .unwrap_or_else(|| chrono::Utc::now() - chrono::Duration::days(30));
     let end_date = req.end_date.unwrap_or_else(chrono::Utc::now);
 
     // Get audit logs from database
@@ -225,7 +231,7 @@ pub async fn export_audit(
                 },
                 "entries": logs,
             })
-        },
+        }
         "csv" => {
             // CSV export metadata (actual CSV generation would be separate)
             serde_json::json!({
@@ -237,7 +243,7 @@ pub async fn export_audit(
                 "end_date": end_date,
                 "generated_at": chrono::Utc::now().to_rfc3339(),
             })
-        },
+        }
         _ => {
             serde_json::json!({
                 "export_id": export_id,

@@ -35,7 +35,10 @@ pub enum RuleCondition {
     RequireSubIdentity { sub_identity_name: String },
 
     /// Custom key-value condition
-    Custom { key: String, value: serde_json::Value },
+    Custom {
+        key: String,
+        value: serde_json::Value,
+    },
 }
 
 impl ConsentRule {
@@ -63,7 +66,9 @@ impl ConsentRule {
         }
 
         // All conditions must be satisfied
-        self.conditions.iter().all(|cond| self.evaluate_condition(cond, context))
+        self.conditions
+            .iter()
+            .all(|cond| self.evaluate_condition(cond, context))
     }
 
     fn evaluate_condition(&self, condition: &RuleCondition, context: &MessageContext) -> bool {
@@ -84,7 +89,10 @@ impl ConsentRule {
                 }
             }
 
-            RuleCondition::TimeOfDay { start_hour, end_hour } => {
+            RuleCondition::TimeOfDay {
+                start_hour,
+                end_hour,
+            } => {
                 let current_hour = chrono::Utc::now().hour() as u8;
                 if start_hour < end_hour {
                     current_hour >= *start_hour && current_hour < *end_hour
@@ -143,7 +151,8 @@ mod tests {
             "rule_001".to_string(),
             "Max transaction amount".to_string(),
             "transaction_alert".to_string(),
-        ).add_condition(RuleCondition::MaxAmount {
+        )
+        .add_condition(RuleCondition::MaxAmount {
             currency: "USD".to_string(),
             amount: 1000_00, // $1000.00
         });
@@ -178,7 +187,8 @@ mod tests {
             "rule_002".to_string(),
             "Geo restriction".to_string(),
             "transaction_alert".to_string(),
-        ).add_condition(RuleCondition::GeoRestriction {
+        )
+        .add_condition(RuleCondition::GeoRestriction {
             allowed_countries: vec!["US".to_string(), "CA".to_string()],
         });
 

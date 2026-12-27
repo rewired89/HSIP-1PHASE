@@ -105,7 +105,8 @@ impl AuditEntry {
         let hash = self.compute_hash();
         let sig = Signature::from_bytes(signature);
 
-        verifying_key.verify(&hash, &sig)
+        verifying_key
+            .verify(&hash, &sig)
             .map_err(|e| crate::Error::InvalidEntry(e.to_string()))?;
 
         Ok(())

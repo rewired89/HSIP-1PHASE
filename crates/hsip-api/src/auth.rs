@@ -3,7 +3,7 @@
 //! Provides JWT-based authentication and role-based access control
 
 use axum::{
-    extract::{Request, FromRequestParts},
+    extract::{FromRequestParts, Request},
     http::{header, StatusCode},
     middleware::Next,
     response::Response,
@@ -136,10 +136,8 @@ impl JwtManager {
     pub fn from_env() -> Self {
         let secret = std::env::var("JWT_SECRET")
             .unwrap_or_else(|_| "hsip-dev-secret-change-in-production".to_string());
-        let issuer = std::env::var("JWT_ISSUER")
-            .unwrap_or_else(|_| "hsip-api".to_string());
-        let audience = std::env::var("JWT_AUDIENCE")
-            .unwrap_or_else(|_| "hsip-clients".to_string());
+        let issuer = std::env::var("JWT_ISSUER").unwrap_or_else(|_| "hsip-api".to_string());
+        let audience = std::env::var("JWT_AUDIENCE").unwrap_or_else(|_| "hsip-clients".to_string());
 
         Self::new(&secret, issuer, audience)
     }
@@ -181,21 +179,25 @@ impl JwtManager {
     /// Check if token has required role
     pub fn has_role(&self, claims: &Claims, required_role: &Role) -> bool {
         claims.roles.iter().any(|r| {
-            Role::from_str(r).map(|role| {
-                // Admin has access to everything
-                if role == Role::Admin {
-                    return true;
-                }
-                // Check exact role match
-                role == *required_role
-            }).unwrap_or(false)
+            Role::from_str(r)
+                .map(|role| {
+                    // Admin has access to everything
+                    if role == Role::Admin {
+                        return true;
+                    }
+                    // Check exact role match
+                    role == *required_role
+                })
+                .unwrap_or(false)
         })
     }
 
     /// Check if token has required scope
     pub fn has_scope(&self, claims: &Claims, required_scope: &Scope) -> bool {
         claims.scopes.iter().any(|s| {
-            Scope::from_str(s).map(|scope| scope == *required_scope).unwrap_or(false)
+            Scope::from_str(s)
+                .map(|scope| scope == *required_scope)
+                .unwrap_or(false)
         })
     }
 }
@@ -247,10 +249,7 @@ where
 }
 
 /// Middleware to inject JWT manager into request extensions
-pub async fn auth_middleware(
-    mut req: Request,
-    next: Next,
-) -> Result<Response, StatusCode> {
+pub async fn auth_middleware(mut req: Request, next: Next) -> Result<Response, StatusCode> {
     // Get JWT manager (should be set by application state)
     let jwt_manager = Arc::new(JwtManager::from_env());
 
@@ -323,12 +322,7 @@ mod tests {
         );
 
         let token = manager
-            .generate_token(
-                "admin123",
-                vec!["admin".to_string()],
-                vec![],
-                24,
-            )
+            .generate_token("admin123", vec!["admin".to_string()], vec![], 24)
             .unwrap();
 
         let claims = manager.validate_token(&token).unwrap();

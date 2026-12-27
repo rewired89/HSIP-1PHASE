@@ -1,18 +1,14 @@
 //! Integration tests for API handlers
 
-use hsip_api::{
-    handlers::ApiState,
-    models::*,
-    Database,
-};
 use axum::{
-    body::{Body, to_bytes},
+    body::{to_bytes, Body},
     http::{Request, StatusCode},
     Router,
 };
-use tower::ServiceExt;
-use std::sync::Arc;
+use hsip_api::{handlers::ApiState, models::*, Database};
 use serde_json;
+use std::sync::Arc;
+use tower::ServiceExt;
 
 // Helper to create test database connection
 async fn create_test_db() -> Database {
@@ -38,7 +34,10 @@ async fn test_health_check() {
     });
 
     let app = Router::new()
-        .route("/health", axum::routing::get(hsip_api::handlers::health_check))
+        .route(
+            "/health",
+            axum::routing::get(hsip_api::handlers::health_check),
+        )
         .with_state(state);
 
     let response = app
@@ -64,7 +63,10 @@ async fn test_send_message() {
     });
 
     let app = Router::new()
-        .route("/send", axum::routing::post(hsip_api::handlers::send_message))
+        .route(
+            "/send",
+            axum::routing::post(hsip_api::handlers::send_message),
+        )
         .with_state(state);
 
     let request_body = serde_json::json!({
@@ -105,7 +107,10 @@ async fn test_grant_consent() {
     });
 
     let app = Router::new()
-        .route("/consent/grant", axum::routing::post(hsip_api::handlers::grant_consent))
+        .route(
+            "/consent/grant",
+            axum::routing::post(hsip_api::handlers::grant_consent),
+        )
         .with_state(state);
 
     let request_body = serde_json::json!({
@@ -146,7 +151,10 @@ async fn test_revoke_consent() {
     });
 
     let app = Router::new()
-        .route("/consent/revoke", axum::routing::post(hsip_api::handlers::revoke_consent))
+        .route(
+            "/consent/revoke",
+            axum::routing::post(hsip_api::handlers::revoke_consent),
+        )
         .with_state(state);
 
     let request_body = serde_json::json!({
@@ -179,7 +187,10 @@ async fn test_export_audit() {
     });
 
     let app = Router::new()
-        .route("/audit/export", axum::routing::post(hsip_api::handlers::export_audit))
+        .route(
+            "/audit/export",
+            axum::routing::post(hsip_api::handlers::export_audit),
+        )
         .with_state(state);
 
     let request_body = serde_json::json!({
@@ -224,7 +235,10 @@ async fn test_concurrent_requests() {
             let state = state.clone();
             tokio::spawn(async move {
                 let app = Router::new()
-                    .route("/send", axum::routing::post(hsip_api::handlers::send_message))
+                    .route(
+                        "/send",
+                        axum::routing::post(hsip_api::handlers::send_message),
+                    )
                     .with_state(state);
 
                 let request_body = serde_json::json!({

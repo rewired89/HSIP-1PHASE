@@ -4,7 +4,7 @@
 
 use crate::{EnterpriseError, Result};
 use chrono::{DateTime, Utc};
-use ed25519_dalek::{SigningKey, Signer, VerifyingKey, Verifier, Signature};
+use ed25519_dalek::{Signature, Signer, SigningKey, Verifier, VerifyingKey};
 use serde::{Deserialize, Serialize};
 
 /// Reason for key revocation
@@ -100,7 +100,8 @@ impl RevocationList {
         let crl_bytes = self.serialize_for_signing();
         let signature = Signature::from_bytes(&self.signature);
 
-        verifying_key.verify(&crl_bytes, &signature)
+        verifying_key
+            .verify(&crl_bytes, &signature)
             .map_err(|e| EnterpriseError::InvalidSignature(e.to_string()))?;
 
         Ok(())
@@ -108,7 +109,9 @@ impl RevocationList {
 
     /// Check if a public key is revoked
     pub fn is_revoked(&self, public_key: &[u8; 32]) -> bool {
-        self.entries.iter().any(|entry| &entry.revoked_public_key == public_key)
+        self.entries
+            .iter()
+            .any(|entry| &entry.revoked_public_key == public_key)
     }
 
     /// Check if CRL is expired
@@ -156,7 +159,8 @@ impl RevocationManager {
         }
 
         // Check cached CRLs too
-        self.cached_crls.iter()
+        self.cached_crls
+            .iter()
             .any(|crl| !crl.is_expired() && crl.is_revoked(public_key))
     }
 
@@ -205,7 +209,8 @@ mod tests {
             1,
             Utc::now() + Duration::days(7),
             vec![entry],
-        ).unwrap();
+        )
+        .unwrap();
 
         assert!(crl.verify().is_ok());
         assert!(crl.is_revoked(&revoked_key));
@@ -239,7 +244,8 @@ mod tests {
             1,
             Utc::now() + Duration::days(7),
             vec![entry],
-        ).unwrap();
+        )
+        .unwrap();
 
         let mut manager = RevocationManager::new();
         manager.load_crl(crl).unwrap();

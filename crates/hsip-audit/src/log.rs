@@ -55,7 +55,7 @@ impl AuditLog {
             // First entry: previous hash should be all zeros
             if entry.previous_hash != [0u8; 32] {
                 return Err(Error::InvalidEntry(
-                    "First entry must have zero previous_hash".to_string()
+                    "First entry must have zero previous_hash".to_string(),
                 ));
             }
         }
@@ -87,10 +87,9 @@ impl AuditLog {
             }
 
             // Verify signature
-            signed_entry.entry.verify_signature(
-                &self.signing_key_public,
-                &signed_entry.signature,
-            )?;
+            signed_entry
+                .entry
+                .verify_signature(&self.signing_key_public, &signed_entry.signature)?;
         }
 
         Ok(())

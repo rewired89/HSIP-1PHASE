@@ -1,8 +1,8 @@
 //! Database layer for audit logging and consent management
 
-use sqlx::{postgres::PgPoolOptions, PgPool, Row};
 use chrono::{DateTime, Utc};
 use serde_json::Value as JsonValue;
+use sqlx::{postgres::PgPoolOptions, PgPool, Row};
 use uuid::Uuid;
 
 /// Database connection pool manager
@@ -81,9 +81,7 @@ impl Database {
         max_messages_per_day: Option<i32>,
         metadata: Option<JsonValue>,
     ) -> Result<Uuid, sqlx::Error> {
-        let expires_at = duration_days.map(|days| {
-            Utc::now() + chrono::Duration::days(days as i64)
-        });
+        let expires_at = duration_days.map(|days| Utc::now() + chrono::Duration::days(days as i64));
 
         let record = sqlx::query(
             r#"
@@ -221,9 +219,7 @@ impl Database {
 
     /// Health check
     pub async fn health_check(&self) -> Result<bool, sqlx::Error> {
-        sqlx::query("SELECT 1")
-            .fetch_one(&self.pool)
-            .await?;
+        sqlx::query("SELECT 1").fetch_one(&self.pool).await?;
         Ok(true)
     }
 }
@@ -273,18 +269,20 @@ mod tests {
     async fn test_audit_log_write() {
         let db = Database::new().await.unwrap();
 
-        let id = db.audit_log(
-            "test_event",
-            Some("test_user"),
-            Some("chase.com"),
-            Some("user@example.com"),
-            Some("msg_test123"),
-            Some("transaction_alert"),
-            Some("verified"),
-            None,
-            None,
-            Some(serde_json::json!({"test": true})),
-        ).await;
+        let id = db
+            .audit_log(
+                "test_event",
+                Some("test_user"),
+                Some("chase.com"),
+                Some("user@example.com"),
+                Some("msg_test123"),
+                Some("transaction_alert"),
+                Some("verified"),
+                None,
+                None,
+                Some(serde_json::json!({"test": true})),
+            )
+            .await;
 
         assert!(id.is_ok());
     }
@@ -294,22 +292,22 @@ mod tests {
     async fn test_consent_policy() {
         let db = Database::new().await.unwrap();
 
-        let policy_id = db.create_consent_policy(
-            "test_user",
-            "chase.com",
-            &["transaction_alert".to_string()],
-            Some(30),
-            Some(10),
-            None,
-        ).await;
+        let policy_id = db
+            .create_consent_policy(
+                "test_user",
+                "chase.com",
+                &["transaction_alert".to_string()],
+                Some(30),
+                Some(10),
+                None,
+            )
+            .await;
 
         assert!(policy_id.is_ok());
 
-        let has_consent = db.check_consent(
-            "test_user",
-            "chase.com",
-            "transaction_alert",
-        ).await;
+        let has_consent = db
+            .check_consent("test_user", "chase.com", "transaction_alert")
+            .await;
 
         assert!(has_consent.unwrap());
 

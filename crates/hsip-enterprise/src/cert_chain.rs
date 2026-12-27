@@ -38,7 +38,7 @@ impl CertChain {
     pub fn validate(&self) -> Result<()> {
         if self.chain.is_empty() {
             return Err(EnterpriseError::CertChainInvalid(
-                "Empty cert chain".to_string()
+                "Empty cert chain".to_string(),
             ));
         }
 
@@ -48,7 +48,7 @@ impl CertChain {
             // Verify cert is signed by current public key
             if cert.parent_public_key != current_public_key {
                 return Err(EnterpriseError::CertChainInvalid(
-                    "Parent public key mismatch".to_string()
+                    "Parent public key mismatch".to_string(),
                 ));
             }
 
@@ -97,15 +97,16 @@ impl CertChainValidator {
     /// Validate a cert chain against trusted roots
     pub fn validate_chain(&self, chain: &CertChain) -> Result<()> {
         // Check if root is trusted
-        let is_trusted = self.trusted_roots.iter()
-            .any(|(pk, domain)| {
-                pk == &chain.root_public_key && domain == &chain.root_domain
-            });
+        let is_trusted = self
+            .trusted_roots
+            .iter()
+            .any(|(pk, domain)| pk == &chain.root_public_key && domain == &chain.root_domain);
 
         if !is_trusted {
-            return Err(EnterpriseError::CertChainInvalid(
-                format!("Root {} is not trusted", chain.root_domain)
-            ));
+            return Err(EnterpriseError::CertChainInvalid(format!(
+                "Root {} is not trusted",
+                chain.root_domain
+            )));
         }
 
         // Validate the chain itself
@@ -123,7 +124,8 @@ impl CertChainValidator {
         self.validate_chain(chain)?;
 
         // Get leaf public key
-        let leaf_key = chain.leaf_public_key()
+        let leaf_key = chain
+            .leaf_public_key()
             .ok_or_else(|| EnterpriseError::CertChainInvalid("No leaf cert".to_string()))?;
 
         // Verify signature
@@ -132,7 +134,8 @@ impl CertChainValidator {
 
         let sig = Signature::from_bytes(signature);
 
-        verifying_key.verify(data, &sig)
+        verifying_key
+            .verify(data, &sig)
             .map_err(|e| EnterpriseError::InvalidSignature(e.to_string()))
     }
 }
@@ -160,11 +163,13 @@ mod tests {
 
         let root = EnterpriseIdentity::create("bank.example.com".to_string(), metadata);
 
-        let sub = root.create_sub_identity(
-            "fraud-alerts",
-            IdentityCapabilities::SEND_TRANSACTION_ALERTS,
-            Duration::days(90),
-        ).unwrap();
+        let sub = root
+            .create_sub_identity(
+                "fraud-alerts",
+                IdentityCapabilities::SEND_TRANSACTION_ALERTS,
+                Duration::days(90),
+            )
+            .unwrap();
 
         let mut chain = CertChain::new(root.domain.clone(), root.public_key);
         chain.add_cert(sub.delegation_cert.clone());
@@ -184,11 +189,13 @@ mod tests {
 
         let root = EnterpriseIdentity::create("bank.example.com".to_string(), metadata);
 
-        let sub = root.create_sub_identity(
-            "fraud-alerts",
-            IdentityCapabilities::SEND_TRANSACTION_ALERTS,
-            Duration::days(90),
-        ).unwrap();
+        let sub = root
+            .create_sub_identity(
+                "fraud-alerts",
+                IdentityCapabilities::SEND_TRANSACTION_ALERTS,
+                Duration::days(90),
+            )
+            .unwrap();
 
         let mut chain = CertChain::new(root.domain.clone(), root.public_key);
         chain.add_cert(sub.delegation_cert.clone());
@@ -202,6 +209,8 @@ mod tests {
         let data = b"transaction alert";
         let signature = sub.sign(data).unwrap();
 
-        assert!(validator.verify_with_chain(&chain, data, &signature).is_ok());
+        assert!(validator
+            .verify_with_chain(&chain, data, &signature)
+            .is_ok());
     }
 }

@@ -6,12 +6,10 @@ fn main() {
 }
 
 #[cfg(not(windows))]
-fn main() {
-}
+fn main() {}
 
 #[cfg(windows)]
 fn configure_windows_executable() {
-
     // Trigger rebuild when environment changes
     println!("cargo:rerun-if-env-changed=HSIP_NO_ICON");
 
@@ -64,9 +62,7 @@ fn register_rebuild_trigger(icon_path: &std::path::Path) {
 fn embed_windows_resources(icon_path: &std::path::Path) {
     let mut resource_builder = winres::WindowsResource::new();
 
-    let icon_string = icon_path
-        .to_str()
-        .expect("Icon path is not valid UTF-8");
+    let icon_string = icon_path.to_str().expect("Icon path is not valid UTF-8");
 
     resource_builder.set_icon(icon_string);
 

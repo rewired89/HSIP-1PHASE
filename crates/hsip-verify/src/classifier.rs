@@ -15,7 +15,7 @@ pub struct ClassificationResult {
 /// Display information for UI rendering
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DisplayInfo {
-    pub indicator: String,  // "✅", "🔴", "❌"
+    pub indicator: String, // "✅", "🔴", "❌"
     pub badge_color: BadgeColor,
     pub status_text: String,
     pub sender_verified: bool,
@@ -25,9 +25,9 @@ pub struct DisplayInfo {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum BadgeColor {
-    Green,   // Verified
-    Red,     // Unverified/Rejected
-    Yellow,  // Warning
+    Green,  // Verified
+    Red,    // Unverified/Rejected
+    Yellow, // Warning
 }
 
 /// Message classifier
@@ -66,10 +66,7 @@ impl MessageClassifier {
             }
 
             VerificationResult::Rejected(reason) => {
-                let warning = format!(
-                    "This message was rejected: {:?}",
-                    reason
-                );
+                let warning = format!("This message was rejected: {:?}", reason);
 
                 DisplayInfo {
                     indicator: "❌".to_string(),
@@ -98,7 +95,10 @@ impl MessageClassifier {
     }
 
     /// Get urgency level for notification
-    pub fn urgency_level(metadata: &MessageMetadata, result: &ClassificationResult) -> UrgencyLevel {
+    pub fn urgency_level(
+        metadata: &MessageMetadata,
+        result: &ClassificationResult,
+    ) -> UrgencyLevel {
         use crate::message_types::{MessageType, Severity};
 
         if !result.verification.is_verified() {
@@ -129,10 +129,10 @@ impl MessageClassifier {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum UrgencyLevel {
-    Critical,  // Immediate action required
-    High,      // Action required soon
-    Medium,    // Informational, important
-    Low,       // Informational, not urgent
+    Critical, // Immediate action required
+    High,     // Action required soon
+    Medium,   // Informational, important
+    Low,      // Informational, not urgent
 }
 
 #[cfg(test)]

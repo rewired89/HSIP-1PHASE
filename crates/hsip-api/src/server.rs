@@ -1,6 +1,9 @@
 //! API Server
 
-use crate::{handlers::{self, ApiState}, Database};
+use crate::{
+    handlers::{self, ApiState},
+    Database,
+};
 use axum::{
     routing::{get, post},
     Router,
@@ -41,18 +44,14 @@ impl ApiServer {
         Router::new()
             // Health check
             .route("/health", get(handlers::health_check))
-
             // Enterprise message operations
             .route("/api/v2/messages/send", post(handlers::send_message))
             .route("/api/v2/messages/verify", post(handlers::verify_message))
-
             // Consent management
             .route("/api/v2/consent/grant", post(handlers::grant_consent))
             .route("/api/v2/consent/revoke", post(handlers::revoke_consent))
-
             // Audit export
             .route("/api/v2/audit/export", post(handlers::export_audit))
-
             // Add state and middleware
             .with_state(self.state.clone())
             .layer(TraceLayer::new_for_http())

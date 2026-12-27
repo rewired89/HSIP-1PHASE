@@ -2,8 +2,8 @@
 //!
 //! Manages trusted root identities (trust anchors) for verification
 
-use crate::{EnterpriseError, Result};
 use crate::revocation::RevocationManager;
+use crate::{EnterpriseError, Result};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
@@ -62,23 +62,26 @@ impl TrustStore {
     /// Verify a cert chain against trust store
     pub fn verify_cert_chain(&self, chain: &crate::CertChain) -> Result<()> {
         // Check if root is trusted
-        let anchor = self.anchors.get(&chain.root_domain)
-            .ok_or_else(|| EnterpriseError::IdentityNotFound(
-                format!("Domain {} not in trust store", chain.root_domain)
-            ))?;
+        let anchor = self.anchors.get(&chain.root_domain).ok_or_else(|| {
+            EnterpriseError::IdentityNotFound(format!(
+                "Domain {} not in trust store",
+                chain.root_domain
+            ))
+        })?;
 
         // Verify root public key matches
         if anchor.public_key != chain.root_public_key {
             return Err(EnterpriseError::CertChainInvalid(
-                "Root public key mismatch".to_string()
+                "Root public key mismatch".to_string(),
             ));
         }
 
         // Check if root key is revoked
         if self.revocation_manager.is_revoked(&chain.root_public_key) {
-            return Err(EnterpriseError::KeyRevoked(
-                format!("Root key for {} is revoked", chain.root_domain)
-            ));
+            return Err(EnterpriseError::KeyRevoked(format!(
+                "Root key for {} is revoked",
+                chain.root_domain
+            )));
         }
 
         // Validate the chain itself
@@ -88,7 +91,7 @@ impl TrustStore {
         if let Some(leaf_key) = chain.leaf_public_key() {
             if self.revocation_manager.is_revoked(&leaf_key) {
                 return Err(EnterpriseError::KeyRevoked(
-                    "Leaf key is revoked".to_string()
+                    "Leaf key is revoked".to_string(),
                 ));
             }
         }
@@ -193,11 +196,13 @@ mod tests {
 
         let root = EnterpriseIdentity::create("bank.example.com".to_string(), metadata.clone());
 
-        let sub = root.create_sub_identity(
-            "fraud-alerts",
-            IdentityCapabilities::SEND_TRANSACTION_ALERTS,
-            Duration::days(90),
-        ).unwrap();
+        let sub = root
+            .create_sub_identity(
+                "fraud-alerts",
+                IdentityCapabilities::SEND_TRANSACTION_ALERTS,
+                Duration::days(90),
+            )
+            .unwrap();
 
         let mut chain = crate::CertChain::new(root.domain.clone(), root.public_key);
         chain.add_cert(sub.delegation_cert.clone());

@@ -7,20 +7,20 @@
 
 #![allow(clippy::doc_markdown)]
 
-pub mod server;
-pub mod handlers;
-pub mod models;
-pub mod error;
-pub mod verify_handler;
-pub mod database;
 pub mod auth;
 pub mod auth_handlers;
+pub mod database;
+pub mod error;
+pub mod handlers;
+pub mod models;
+pub mod server;
+pub mod verify_handler;
 
-pub use server::ApiServer;
+pub use auth::{AuthContext, JwtManager, Role, Scope};
+pub use database::Database;
 pub use error::{ApiError, ApiResult};
 pub use models::*;
-pub use database::Database;
-pub use auth::{JwtManager, AuthContext, Role, Scope};
+pub use server::ApiServer;
 
 use thiserror::Error;
 

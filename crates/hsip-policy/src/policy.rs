@@ -91,7 +91,10 @@ impl ConsentPolicy {
                 let expiry = self.created_at + chrono::Duration::days(*days as i64);
                 now <= expiry
             }
-            TimeWindow::TimeOfDay { start_hour, end_hour } => {
+            TimeWindow::TimeOfDay {
+                start_hour,
+                end_hour,
+            } => {
                 let current_hour = now.hour() as u8;
                 if start_hour < end_hour {
                     current_hour >= *start_hour && current_hour < *end_hour

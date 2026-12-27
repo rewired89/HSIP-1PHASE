@@ -1,13 +1,11 @@
 //! Authentication API Handlers
 
-use axum::{
-    extract::{Json, State},
-};
 use crate::{
-    auth::{JwtManager, Role, Scope, AuthContext},
-    error::ApiResult,
+    auth::{AuthContext, JwtManager, Role, Scope},
     database::Database,
+    error::ApiResult,
 };
+use axum::extract::{Json, State};
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 
@@ -113,12 +111,21 @@ pub async fn login(
         "scopes": scopes,
     });
 
-    state.db.audit_log(
-        "user_login",
-        Some(&req.username),
-        None, None, None, None, None, None, None,
-        Some(metadata),
-    ).await?;
+    state
+        .db
+        .audit_log(
+            "user_login",
+            Some(&req.username),
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            Some(metadata),
+        )
+        .await?;
 
     Ok(Json(LoginResponse {
         access_token: token,
@@ -171,12 +178,21 @@ pub async fn create_api_key(
         "created_by": auth.claims.sub,
     });
 
-    state.db.audit_log(
-        "api_key_created",
-        Some(&auth.claims.sub),
-        None, None, None, None, None, None, None,
-        Some(metadata),
-    ).await?;
+    state
+        .db
+        .audit_log(
+            "api_key_created",
+            Some(&auth.claims.sub),
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            Some(metadata),
+        )
+        .await?;
 
     Ok(Json(CreateApiKeyResponse {
         api_key,
@@ -186,9 +202,7 @@ pub async fn create_api_key(
 }
 
 /// Get token info (validates current token and returns claims)
-pub async fn token_info(
-    auth: AuthContext,
-) -> ApiResult<Json<TokenInfoResponse>> {
+pub async fn token_info(auth: AuthContext) -> ApiResult<Json<TokenInfoResponse>> {
     Ok(Json(TokenInfoResponse {
         subject: auth.claims.sub,
         issuer: auth.claims.iss,

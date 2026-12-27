@@ -140,12 +140,7 @@ mod tests {
 
     #[test]
     fn test_merkle_tree() {
-        let leaves = vec![
-            [1u8; 32],
-            [2u8; 32],
-            [3u8; 32],
-            [4u8; 32],
-        ];
+        let leaves = vec![[1u8; 32], [2u8; 32], [3u8; 32], [4u8; 32]];
 
         let tree = MerkleTree::new(leaves);
         assert!(tree.root().is_some());
@@ -153,12 +148,7 @@ mod tests {
 
     #[test]
     fn test_merkle_proof() {
-        let leaves = vec![
-            [1u8; 32],
-            [2u8; 32],
-            [3u8; 32],
-            [4u8; 32],
-        ];
+        let leaves = vec![[1u8; 32], [2u8; 32], [3u8; 32], [4u8; 32]];
 
         let tree = MerkleTree::new(leaves);
         let proof = tree.generate_proof(0).unwrap();
@@ -168,12 +158,7 @@ mod tests {
 
     #[test]
     fn test_merkle_proof_invalid() {
-        let leaves = vec![
-            [1u8; 32],
-            [2u8; 32],
-            [3u8; 32],
-            [4u8; 32],
-        ];
+        let leaves = vec![[1u8; 32], [2u8; 32], [3u8; 32], [4u8; 32]];
 
         let tree = MerkleTree::new(leaves);
         let mut proof = tree.generate_proof(0).unwrap();

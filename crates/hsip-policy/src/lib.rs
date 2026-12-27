@@ -8,15 +8,15 @@
 
 #![allow(clippy::doc_markdown)]
 
-pub mod policy;
 pub mod consent_proof;
-pub mod rules;
 pub mod engine;
+pub mod policy;
+pub mod rules;
 
-pub use policy::{ConsentPolicy, PolicyScope, TimeWindow};
-pub use consent_proof::{ConsentProof, ConsentDecision};
-pub use rules::{ConsentRule, RuleCondition};
+pub use consent_proof::{ConsentDecision, ConsentProof};
 pub use engine::{ConsentPolicyEngine, PolicyCheckResult};
+pub use policy::{ConsentPolicy, PolicyScope, TimeWindow};
+pub use rules::{ConsentRule, RuleCondition};
 
 use thiserror::Error;
 

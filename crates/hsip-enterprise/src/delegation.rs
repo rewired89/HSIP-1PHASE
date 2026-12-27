@@ -5,7 +5,7 @@
 
 use crate::{EnterpriseError, IdentityCapabilities, Result};
 use chrono::{DateTime, Duration, Utc};
-use ed25519_dalek::{SigningKey, VerifyingKey, Signer, Signature, Verifier};
+use ed25519_dalek::{Signature, Signer, SigningKey, Verifier, VerifyingKey};
 use rand::rngs::OsRng;
 use serde::{Deserialize, Serialize};
 
@@ -85,11 +85,13 @@ impl SubIdentity {
     pub fn sign(&self, data: &[u8]) -> Result<[u8; 64]> {
         if Utc::now() > self.expires_at {
             return Err(EnterpriseError::DelegationExpired(
-                self.expires_at.to_rfc3339()
+                self.expires_at.to_rfc3339(),
             ));
         }
 
-        let signing_key = self.signing_key.as_ref()
+        let signing_key = self
+            .signing_key
+            .as_ref()
             .ok_or_else(|| EnterpriseError::CryptoError("No signing key available".to_string()))?;
 
         let signature = signing_key.sign(data);
@@ -170,13 +172,14 @@ impl DelegationCert {
         let cert_bytes = self.serialize_for_signing();
         let signature = Signature::from_bytes(&self.parent_signature);
 
-        parent_verifying_key.verify(&cert_bytes, &signature)
+        parent_verifying_key
+            .verify(&cert_bytes, &signature)
             .map_err(|e| EnterpriseError::InvalidSignature(e.to_string()))?;
 
         // Check expiration
         if Utc::now() > self.expires_at {
             return Err(EnterpriseError::DelegationExpired(
-                self.expires_at.to_rfc3339()
+                self.expires_at.to_rfc3339(),
             ));
         }
 
@@ -206,11 +209,13 @@ mod tests {
 
         let root = EnterpriseIdentity::create("bank.example.com".to_string(), metadata);
 
-        let sub = root.create_sub_identity(
-            "fraud-alerts",
-            IdentityCapabilities::SEND_TRANSACTION_ALERTS,
-            Duration::days(90),
-        ).unwrap();
+        let sub = root
+            .create_sub_identity(
+                "fraud-alerts",
+                IdentityCapabilities::SEND_TRANSACTION_ALERTS,
+                Duration::days(90),
+            )
+            .unwrap();
 
         assert_eq!(sub.full_name, "bank.example.com/fraud-alerts");
         assert!(sub.is_valid());
@@ -228,11 +233,13 @@ mod tests {
 
         let root = EnterpriseIdentity::create("bank.example.com".to_string(), metadata);
 
-        let sub = root.create_sub_identity(
-            "fraud-alerts",
-            IdentityCapabilities::SEND_TRANSACTION_ALERTS,
-            Duration::days(90),
-        ).unwrap();
+        let sub = root
+            .create_sub_identity(
+                "fraud-alerts",
+                IdentityCapabilities::SEND_TRANSACTION_ALERTS,
+                Duration::days(90),
+            )
+            .unwrap();
 
         assert!(sub.delegation_cert.verify().is_ok());
     }
@@ -248,11 +255,13 @@ mod tests {
 
         let root = EnterpriseIdentity::create("bank.example.com".to_string(), metadata);
 
-        let sub = root.create_sub_identity(
-            "fraud-alerts",
-            IdentityCapabilities::SEND_TRANSACTION_ALERTS,
-            Duration::days(90),
-        ).unwrap();
+        let sub = root
+            .create_sub_identity(
+                "fraud-alerts",
+                IdentityCapabilities::SEND_TRANSACTION_ALERTS,
+                Duration::days(90),
+            )
+            .unwrap();
 
         let data = b"transaction alert";
         let signature = sub.sign(data).unwrap();

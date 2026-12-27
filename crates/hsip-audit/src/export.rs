@@ -55,7 +55,9 @@ impl AuditExporter {
                 hex::encode(entry.message_hash),
                 entry.sender_identity.clone(),
                 entry.recipient_identity.clone(),
-                entry.verification_result.map_or("N/A".to_string(), |v| format!("{:?}", v)),
+                entry
+                    .verification_result
+                    .map_or("N/A".to_string(), |v| format!("{:?}", v)),
                 hex::encode(entry.compute_hash()),
             ])?;
         }
