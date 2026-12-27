@@ -21,6 +21,11 @@ fn configure_windows_executable() {
 
     let icon_location = locate_icon_file();
     register_rebuild_trigger(&icon_location);
+    if !icon_location.exists() {
+        // The icon is not in the repository: build without one instead of failing.
+        println!("cargo:warning=hsip.ico not found, building hsip-cli without an icon");
+        return;
+    }
     embed_windows_resources(&icon_location);
 }
 
