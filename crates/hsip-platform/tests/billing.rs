@@ -79,6 +79,15 @@ async fn checkout_then_signed_webhook_upgrades_and_cancel_downgrades() {
         .mount(&mock)
         .await;
     Mock::given(method("POST"))
+        .and(path("/v1/billing_portal/sessions"))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .set_body_json(json!({"url": "https://portal.stripe.test/p1"})),
+        )
+        .expect(1)
+        .mount(&mock)
+        .await;
+    Mock::given(method("POST"))
         .and(path("/emails"))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!({"id": "e1"})))
         .mount(&mock)
@@ -124,6 +133,19 @@ async fn checkout_then_signed_webhook_upgrades_and_cancel_downgrades() {
     );
     assert_eq!(plan(&e, &t.org).await, "team");
 
+    // Upgrading while already paying goes to the portal: a second Checkout
+    // would bill two subscriptions (the Checkout mock allows exactly one call).
+    let (st, v) = call(
+        &e.app,
+        "POST",
+        &format!("/v1/orgs/{}/billing/checkout", t.org),
+        Some(&t.token),
+        Some(json!({"plan": "business"})),
+    )
+    .await;
+    assert_eq!(st, 200, "{v}");
+    assert_eq!(v["url"], "https://portal.stripe.test/p1");
+
     let up = json!({"type": "customer.subscription.updated", "data": {"object": {
         "id": "sub_1", "status": "active", "items": {"data": [{"price": {"id": "price_biz"}}]}}}});
     assert_eq!(
@@ -142,6 +164,15 @@ async fn checkout_then_signed_webhook_upgrades_and_cancel_downgrades() {
     // the owner got an upgrade email
     let reqs = mock.received_requests().await.unwrap();
     assert!(reqs.iter().any(|r| r.url.path() == "/emails"));
+
+    // Stripe sends people back to a page the console really has.
+    let checkout = reqs
+        .iter()
+        .find(|r| r.url.path() == "/v1/checkout/sessions")
+        .unwrap();
+    let body = String::from_utf8(checkout.body.clone()).unwrap();
+    assert!(body.contains("%2Fbilling%3Fcheckout%3Dsuccess"), "{body}");
+    assert!(!body.contains("%2Fapp%2F"), "{body}");
 }
 
 #[tokio::test]

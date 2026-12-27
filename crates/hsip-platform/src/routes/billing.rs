@@ -93,12 +93,22 @@ pub async fn checkout(
     let price = price_for(c, &r.plan).ok_or_else(|| {
         ApiError::BadRequest("that plan is not available for online checkout".into())
     })?;
-    let row = sqlx::query("SELECT stripe_customer_id FROM organizations WHERE id = $1")
-        .bind(&org)
-        .fetch_one(&s.db)
-        .await?;
+    let row = sqlx::query(
+        "SELECT stripe_customer_id, stripe_subscription_id, plan FROM organizations WHERE id = $1",
+    )
+    .bind(&org)
+    .fetch_one(&s.db)
+    .await?;
     let customer: Option<String> = row.try_get(0).ok().flatten();
-    let back = format!("{}/app/{}/billing", s.cfg.public_url, org);
+    let subscription: Option<String> = row.try_get(1).ok().flatten();
+    let current: String = row.try_get(2)?;
+    // Already paying: a new Checkout would add a second subscription and bill
+    // both, so the plan is switched in the customer portal instead.
+    if let (Some(cu), Some(_), "team" | "business") = (&customer, &subscription, current.as_str()) {
+        let url = portal_url(&s, c, cu).await?;
+        return Ok(Json(json!({ "url": url })));
+    }
+    let back = billing_page(&s);
     let mut form = vec![
         ("mode", "subscription".to_string()),
         ("line_items[0][price]", price.to_string()),
@@ -128,6 +138,23 @@ pub async fn checkout(
     Ok(Json(json!({ "url": url })))
 }
 
+/// The console page Stripe sends people back to.
+fn billing_page(s: &AppState) -> String {
+    format!("{}/billing", s.cfg.public_url)
+}
+
+async fn portal_url(s: &AppState, c: &StripeCfg, customer: &str) -> ApiResult<String> {
+    let form = [
+        ("customer", customer.to_string()),
+        ("return_url", billing_page(s)),
+    ];
+    let v = stripe_post(c, "/v1/billing_portal/sessions", &form).await?;
+    v["url"]
+        .as_str()
+        .map(str::to_string)
+        .ok_or_else(ApiError::internal)
+}
+
 /// Stripe customer portal: change card, switch plan, cancel.
 pub async fn portal(
     State(s): State<AppState>,
@@ -144,15 +171,7 @@ pub async fn portal(
     let customer: Option<String> = row.try_get(0).ok().flatten();
     let customer =
         customer.ok_or_else(|| ApiError::BadRequest("no subscription on file yet".into()))?;
-    let form = [
-        ("customer", customer),
-        (
-            "return_url",
-            format!("{}/app/{}/billing", s.cfg.public_url, org),
-        ),
-    ];
-    let v = stripe_post(c, "/v1/billing_portal/sessions", &form).await?;
-    let url = v["url"].as_str().ok_or_else(ApiError::internal)?;
+    let url = portal_url(&s, c, &customer).await?;
     Ok(Json(json!({ "url": url })))
 }
 

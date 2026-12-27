@@ -2,7 +2,32 @@
 
 About 15 minutes in the Railway website. Nothing to install. The image was built and started in testing on 2026-12-27 (port set by the host, disk owned by root, sign-up and every console page checked).
 
-> **Already live? Never set a new `HSP_MASTER_KEY`.** The first start without it creates `/data/master.key`, and everything is encrypted with that key. A different value stops the server from starting. Instead, back up the existing one: in Railway, right-click the service, **Copy SSH Command**, paste it in PowerShell (needs the Railway CLI, `brew install railway`), run `cat /data/master.key`, and save the 64 characters in your password manager. You may then set `HSP_MASTER_KEY` to that exact value.
+> **Already live? Never set a new `HSP_MASTER_KEY`.** The first start without it creates `/data/master.key`, and everything is encrypted with that key. A different value stops the server from starting. Back up the existing one instead (below). You may then set `HSP_MASTER_KEY` to that exact value.
+
+## Back up the master key
+
+In PowerShell on the Mac:
+
+```powershell
+brew install railway
+railway login
+if (-not (Test-Path ~/.ssh/id_ed25519)) { ssh-keygen -t ed25519 -f ~/.ssh/id_ed25519 }
+railway ssh -p 3daae0bc-844d-4c1e-9e32-8f13fc97c3f3 -e production -s hsip-platform -- cat /data/master.key
+```
+
+`ssh-keygen` asks for a passphrase: press Enter twice for none. The last command asks to register your SSH key the first time: accept. It prints 64 characters. Save them in your password manager, and never paste them in a chat. If it cannot connect, the app may be asleep: open the site once and try again.
+
+## Turn on payments (Stripe)
+
+Do everything in Stripe's test mode (a sandbox) first, then repeat with live mode. Keys and price IDs differ between the two.
+
+1. **Product catalog**, add two products with a monthly recurring price in USD: HSIP Team $79, HSIP Business $399. Copy each **price** ID (`price_...`, not `prod_...`).
+2. **Customer portal** settings: allow customers to cancel and to switch plans, add both products to the switchable list, save. Without this, moving from Team to Business does not work.
+3. **Webhooks**: add an endpoint `https://hsip-platform-production.up.railway.app/v1/stripe/webhook` with the events `checkout.session.completed`, `customer.subscription.updated`, `customer.subscription.deleted`. Copy its signing secret (`whsec_...`).
+4. **API keys**: copy the secret key (`sk_test_...`).
+5. In Railway, service `hsip-platform`, **Variables**, add `HSP_STRIPE_SECRET_KEY`, `HSP_STRIPE_WEBHOOK_SECRET`, `HSP_STRIPE_PRICE_TEAM`, `HSP_STRIPE_PRICE_BUSINESS`, then deploy.
+6. Test with a throwaway HSIP account, not your own (a test customer cannot be reused in live mode): **Billing**, **Upgrade** to Team, card `4242 4242 4242 4242`, any future date and CVC. The plan should change to Team. Then switch to Business and cancel.
+7. While test keys are set, anyone can "pay" with that test card. Test, then replace all four values with the live ones the same day, or remove them.
 
 ## 1. Make two secret keys (PowerShell 7)
 
