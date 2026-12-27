@@ -15,6 +15,15 @@ if (-not (Test-Path ~/.ssh/id_ed25519)) { ssh-keygen -t ed25519 -f ~/.ssh/id_ed2
 railway ssh -p 3daae0bc-844d-4c1e-9e32-8f13fc97c3f3 -e production -s hsip-platform -- cat /data/master.key
 ```
 
+On Linux (Zorin OS), in the Terminal, the same except the install line and the key check:
+
+```bash
+bash <(curl -fsSL https://railway.com/install.sh)     # then close and reopen the Terminal
+railway login
+[ -f ~/.ssh/id_ed25519 ] || ssh-keygen -t ed25519 -f ~/.ssh/id_ed25519
+railway ssh -p 3daae0bc-844d-4c1e-9e32-8f13fc97c3f3 -e production -s hsip-platform -- cat /data/master.key
+```
+
 `ssh-keygen` asks for a passphrase: press Enter twice for none. The last command asks to register your SSH key the first time: accept. It prints 64 characters. Save them in your password manager, and never paste them in a chat. If it cannot connect, the app may be asleep: open the site once and try again.
 
 ## Turn on payments (Stripe)
