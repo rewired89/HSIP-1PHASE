@@ -113,7 +113,9 @@ impl VerificationEngine {
 
         // Step 3: Verify signature
         let data = signed_msg.serialize_for_signing();
-        if let Err(_) = self.verify_signature(&signed_msg.cert_chain, &data, &signed_msg.signature)
+        if self
+            .verify_signature(&signed_msg.cert_chain, &data, &signed_msg.signature)
+            .is_err()
         {
             return VerificationResult::Unverified;
         }

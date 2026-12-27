@@ -53,7 +53,7 @@ pub fn issue_consent(scopes: &[&str], ttl_secs: u64, aud: &str) -> Result<String
     let p = enc.encode(serde_json::to_vec(&claims)?);
 
     // Sign "h.p" with ed25519
-    let signing_input = format!("{}.{}", &h, &p);
+    let signing_input = format!("{}.{}", h, p);
     let sig = sk.sign(signing_input.as_bytes());
 
     // Optional: SHA-256 over signing input (not strictly needed for EdDSA, but ok to leave out)

@@ -39,7 +39,7 @@ pub struct EnterpriseIdentity {
     pub domain: String,
     pub public_key: [u8; 32],
     #[serde(skip)]
-    signing_key: Option<SigningKey>,
+    pub(crate) signing_key: Option<SigningKey>,
     pub capabilities: IdentityCapabilities,
     pub created_at: DateTime<Utc>,
     pub metadata: IdentityMetadata,

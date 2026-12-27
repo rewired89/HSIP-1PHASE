@@ -162,11 +162,9 @@ pub async fn create_api_key(
         .map_err(|e| crate::error::ApiError::InternalError(e.to_string()))?;
 
     let key_id = uuid::Uuid::new_v4().to_string();
-    let expires_at = if let Some(days) = req.expires_in_days {
-        Some(chrono::Utc::now() + chrono::Duration::days(days))
-    } else {
-        None
-    };
+    let expires_at = req
+        .expires_in_days
+        .map(|days| chrono::Utc::now() + chrono::Duration::days(days));
 
     // Write audit log
     let metadata = serde_json::json!({

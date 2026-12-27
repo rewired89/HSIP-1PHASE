@@ -1,4 +1,7 @@
-use hsip_core::consent::{build_request, build_response, verify_request, verify_response};
+use hsip_core::consent::{
+    create_signed_request as build_request, create_signed_response as build_response,
+    validate_request as verify_request, validate_response as verify_response,
+};
 use hsip_core::identity::generate_keypair;
 
 #[test]

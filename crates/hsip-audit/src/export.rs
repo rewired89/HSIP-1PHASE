@@ -33,7 +33,7 @@ impl AuditExporter {
         let mut wtr = csv::Writer::from_writer(vec![]);
 
         // Write header
-        wtr.write_record(&[
+        wtr.write_record([
             "sequence_number",
             "timestamp",
             "event_type",

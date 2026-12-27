@@ -1,5 +1,3 @@
-use std::path::PathBuf;
-
 #[cfg(windows)]
 fn main() {
     configure_windows_executable();

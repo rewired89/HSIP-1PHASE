@@ -110,6 +110,7 @@ impl SubIdentity {
 }
 
 impl DelegationCert {
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn create(
         parent_domain: &str,
         parent_public_key: &[u8; 32],

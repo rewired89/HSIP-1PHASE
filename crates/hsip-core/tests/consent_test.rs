@@ -1,6 +1,7 @@
 use ed25519_dalek::VerifyingKey;
 use hsip_core::consent::{
-    build_request, build_response, cid_hex, verify_request, verify_response, ConsentRequest,
+    cid_hex, create_signed_request as build_request, create_signed_response as build_response,
+    validate_request as verify_request, validate_response as verify_response, ConsentRequest,
     ConsentResponse,
 };
 use hsip_core::identity::{generate_keypair, peer_id_from_pubkey};

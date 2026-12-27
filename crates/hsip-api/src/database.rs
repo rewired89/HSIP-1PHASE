@@ -31,6 +31,7 @@ impl Database {
     }
 
     /// Write to audit log
+    #[allow(clippy::too_many_arguments)]
     pub async fn audit_log(
         &self,
         event_type: &str,
