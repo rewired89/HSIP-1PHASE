@@ -3,10 +3,8 @@ use axum::{
     http::HeaderMap,
     Json,
 };
-use base64::{engine::general_purpose::STANDARD as B64, Engine as _};
 use serde::Deserialize;
 use serde_json::{json, Value};
-use sha2::{Digest, Sha256};
 use sqlx::Row;
 use uuid::Uuid;
 
@@ -21,14 +19,7 @@ use crate::{
 
 /// Short, human-comparable fingerprint of an organization's public key.
 pub fn fingerprint(verify_key_b64: &str) -> String {
-    let raw = B64.decode(verify_key_b64).unwrap_or_default();
-    let h = hex::encode(Sha256::digest(raw));
-    h.as_bytes()
-        .chunks(4)
-        .take(8)
-        .map(|c| String::from_utf8_lossy(c).to_string())
-        .collect::<Vec<_>>()
-        .join(":")
+    hsip_proof::key_fingerprint(verify_key_b64)
 }
 
 async fn usage_numbers(s: &AppState, org: &str, plan: &plans::Plan) -> ApiResult<Value> {

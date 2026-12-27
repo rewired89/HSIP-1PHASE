@@ -251,12 +251,12 @@ export function Verdict({ valid, anchored, kind = 'proof' }) {
     <div className={`verdict ${valid ? 'ok' : 'bad'}`} role="status">
       <div style={{ fontSize: 30 }}>{valid ? '✓' : '✕'}</div>
       <div>
-        <div className="big">{valid ? (kind === 'proof' ? 'Verified' : 'Evidence verified') : 'Verification failed'}</div>
+        <div className="big">{valid ? 'Not changed since it was signed' : 'Verification failed'}</div>
         <div className="small">
           {valid
             ? kind === 'proof'
-              ? anchored ? 'Authentic, unaltered, and included in a signed, timestamped batch.' : 'Authentic and unaltered. Batch anchoring is still pending.'
-              : 'Every record is authentic and the chain is complete.'
+              ? anchored ? 'The record matches its signature and is included in a signed batch.' : 'The record matches its signature. It is not in a batch yet, so its time is only what the signer wrote.'
+              : 'Every record matches its signature, and none was removed from or added to this export.'
             : 'This record or export does not match what was originally signed. Do not rely on it.'}
         </div>
       </div>

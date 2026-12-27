@@ -446,6 +446,14 @@ fn main() -> ExitCode {
         }
     };
     let format = value.get("format").and_then(|f| f.as_str()).unwrap_or("");
+    let text = |k: &str| {
+        value
+            .get(k)
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string()
+    };
+    let (name, key) = (text("org_name"), text("org_verify_key"));
     let ok = if format == hsip_proof::PACK_FORMAT {
         match serde_json::from_value::<EvidencePack>(value) {
             Ok(p) => {
@@ -493,6 +501,14 @@ fn main() -> ExitCode {
             }
         }
     };
+    if ok {
+        println!("  [WHO ] The file names itself {name:?}. Anyone can write any name.");
+        println!(
+            "         Signing key fingerprint: {}",
+            hsip_proof::key_fingerprint(&key)
+        );
+        println!("         Compare it with the one the issuer gives you another way.");
+    }
     println!(
         "{}",
         if ok {

@@ -63,7 +63,7 @@ export default function Landing() {
           <p className="small muted" style={{ marginTop: 14 }}>Free plan includes {fmtNum(plans[0]?.proofs_per_month ?? 1000)} proofs a month. No card required.</p>
         </div>
         <div className="card" style={{ padding: 20 }} aria-hidden="true">
-          <div className="verdict ok" style={{ marginBottom: 14 }}><div style={{ fontSize: 28 }}>✓</div><div><div className="big">Verified</div><div className="small">Authentic, unaltered, anchored</div></div></div>
+          <div className="verdict ok" style={{ marginBottom: 14 }}><div style={{ fontSize: 28 }}>✓</div><div><div className="big">Not changed since it was signed</div><div className="small">Matches its signature, in a signed batch</div></div></div>
           <dl className="kv small">
             <dt>Action</dt><dd>loan.decision</dd>
             <dt>Actor</dt><dd>underwriting-model-v3</dd>

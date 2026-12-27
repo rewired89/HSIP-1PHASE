@@ -289,9 +289,9 @@ pub fn verify_bundle(b: &ProofBundle) -> Verification {
         "signature",
         Some(sig_ok),
         if sig_ok {
-            "Signature verifies against the organization's public key."
+            "Signature matches the public key written in this file. Whose key it is must be checked separately."
         } else {
-            "Signature does not verify against the organization's public key."
+            "Signature does not match the public key written in this file."
         },
     ));
 
@@ -312,7 +312,7 @@ pub fn verify_bundle(b: &ProofBundle) -> Verification {
             checks.push(check(
                 "batch_inclusion",
                 None,
-                "Not anchored yet; authorship is proven, batch inclusion is pending.",
+                "Not anchored yet, batch inclusion is pending.",
             ));
             checks.push(check("anchor_signature", None, "Not anchored yet."));
         }
@@ -598,6 +598,20 @@ pub fn verify_key_b64(key: &SigningKey) -> String {
     B64.encode(key.verifying_key().to_bytes())
 }
 
+/// Short, human-comparable fingerprint of a public key (base64): the first 16
+/// bytes of its SHA-256 in groups of four hex digits. A proof only says which
+/// key signed it; comparing this through a second channel says whose key it is.
+#[must_use]
+pub fn key_fingerprint(vk_b64: &str) -> String {
+    let h = sha256_hex(&B64.decode(vk_b64).unwrap_or_default());
+    h.as_bytes()
+        .chunks(4)
+        .take(8)
+        .map(String::from_utf8_lossy)
+        .collect::<Vec<_>>()
+        .join(":")
+}
+
 /// True when `vk_b64` is a well-formed Ed25519 public key.
 #[must_use]
 pub fn is_valid_verify_key(vk_b64: &str) -> bool {
@@ -741,6 +755,31 @@ mod tests {
                 ots_proof: None,
             });
         }
+    }
+
+    /// Anyone can sign their own record under any name, and it is internally
+    /// valid. The fingerprint is what tells the two apart, so pin both facts.
+    #[test]
+    fn a_self_signed_impostor_is_valid_but_has_another_fingerprint() {
+        let fake = SigningKey::from_bytes(&[9; 32]);
+        let real = SigningKey::from_bytes(&[8; 32]);
+        let (event_hash, signature) = sign_envelope(&env(1, ""), &fake).unwrap();
+        let b = ProofBundle {
+            format: BUNDLE_FORMAT.into(),
+            envelope: env(1, ""),
+            event_hash,
+            signature,
+            sign_algo: "Ed25519".into(),
+            org_name: "Bank of Anything".into(),
+            org_verify_key: verify_key_b64(&fake),
+            anchor: None,
+        };
+        let v = verify_bundle(&b);
+        assert!(v.valid);
+        assert!(v.checks.iter().all(|c| !c.detail.contains("authorship")));
+        let fp = key_fingerprint(&b.org_verify_key);
+        assert_eq!(fp.len(), 39);
+        assert_ne!(fp, key_fingerprint(&verify_key_b64(&real)));
     }
 
     #[test]

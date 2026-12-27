@@ -82,6 +82,8 @@ GET  /v1/checkpoints       signed stream heads (?stream=&after_seq=&limit=), kee
 
 Public (no auth): `POST /v1/verify` (bundle or evidence pack), `POST /v1/verify/match` (compare original content with a bundle), `GET /v1/public/shares/:token`, `GET /v1/public/orgs/:slug` (published key), `POST /v1/leads`, `GET /v1/meta` (plans and services), `GET /health`.
 
+`POST /v1/verify` also returns `signer_fingerprint` and the `org_name` written in the file. `valid: true` means unaltered since signing by that key, not that the name is true: anyone can sign a file under any name, so compare the fingerprint through another channel.
+
 Guest pass: `POST /v1/auth/guest` (no email or password; 5 an hour per IP, 1,000 alive at once, only while sign-up is open) opens a normal free workspace for 24 hours. Guests cannot invite people, pay or send requests. `POST /v1/auth/claim {email, password, name, org_name}` turns the pass into an account and keeps its records and keys; otherwise `removal::sweep_guests` deletes it within about five minutes of expiry (or at the next start, if the app was asleep).
 
 Account deletion: `POST /v1/auth/delete-account {password}` deletes the person and every organization only they own. It answers 409 while teammates have no other owner, or while a paid subscription is active. What stays: the bare record hashes of batches shared with other customers (`anchor_leaves`, no names or labels), Stripe's own payment records, backups until they expire, and past actions in the activity log of organizations the person shared. Proof files already downloaded still verify.

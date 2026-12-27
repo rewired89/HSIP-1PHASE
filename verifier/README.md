@@ -21,7 +21,7 @@ Or upload the folder to any static host (GitHub Pages works). Anyone can host th
 
 ```powershell
 rustup target add wasm32-unknown-unknown
-cargo install wasm-bindgen-cli --version 0.2.106 --locked   # must match the wasm-bindgen version in Cargo.lock
+cargo install wasm-bindgen-cli --version 0.2.131 --locked   # must match the wasm-bindgen version in Cargo.lock
 cargo build -p hsip-verify-web --target wasm32-unknown-unknown --release
 wasm-bindgen --target web --no-typescript --out-dir verifier/pkg target/wasm32-unknown-unknown/release/hsip_verify_web.wasm
 ```

@@ -29,18 +29,19 @@ export function ContentMatch({ bundle }) {
   )
 }
 
-export default function ProofView({ bundle, verification, extra, actions }) {
+export default function ProofView({ bundle, verification, extra, actions, claimed, signer }) {
   const [tab, setTab] = useState('summary')
   const e = bundle.envelope
   const a = bundle.anchor
   return (
     <div className="col" style={{ gap: 16 }}>
       <Verdict valid={verification.valid} anchored={verification.anchored} />
+      {signer}
       <Card>
         <Tabs tabs={[['summary', 'Summary'], ['checks', 'Verification'], ['content', 'Check original'], ['raw', 'Proof bundle']]} value={tab} onChange={setTab} />
         {tab === 'summary' && (
           <dl className="kv">
-            <Fact k="Organization">{bundle.org_name}</Fact>
+            <Fact k={claimed ? 'Name in the file' : 'Organization'}>{bundle.org_name}</Fact>
             <Fact k="Action"><code>{e.action}</code></Fact>
             <Fact k="Actor">{e.actor}</Fact>
             <Fact k="Subject">{e.subject || '–'}</Fact>

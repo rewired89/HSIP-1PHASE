@@ -70,14 +70,14 @@ pub async fn verify(
             .map_err(|e| ApiError::BadRequest(format!("malformed evidence pack: {e}")))?;
         let v = hp::verify_pack(&pack);
         return Ok(Json(
-            json!({ "kind": "evidence_pack", "valid": v.valid, "result": v }),
+            json!({ "kind": "evidence_pack", "valid": v.valid, "result": v, "org_name": pack.org_name, "signer_fingerprint": hp::key_fingerprint(&pack.org_verify_key) }),
         ));
     }
     let bundle: ProofBundle = serde_json::from_value(body)
         .map_err(|e| ApiError::BadRequest(format!("malformed proof bundle: {e}")))?;
     let v = hp::verify_bundle(&bundle);
     Ok(Json(
-        json!({ "kind": "proof", "valid": v.valid, "result": v, "org_name": bundle.org_name }),
+        json!({ "kind": "proof", "valid": v.valid, "result": v, "org_name": bundle.org_name, "signer_fingerprint": hp::key_fingerprint(&bundle.org_verify_key) }),
     ))
 }
 
