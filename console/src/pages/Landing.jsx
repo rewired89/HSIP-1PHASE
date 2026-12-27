@@ -148,7 +148,7 @@ function ContactForm() {
       </div>
       {state.done ? <div className="note">Thanks. We will reply to {f.email} shortly.</div> : (
         <form className="col" onSubmit={submit}>
-          <label className="f">Work email<input type="email" required value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></label>
+          <label className="f">Email<input type="email" required value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></label>
           <label className="f">Company<input required value={f.company} onChange={(e) => setF({ ...f, company: e.target.value })} /></label>
           <label className="f">What do you need to prove?<textarea value={f.message} onChange={(e) => setF({ ...f, message: e.target.value })} /></label>
           {state.error && <div className="err">{state.error}</div>}

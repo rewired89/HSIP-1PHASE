@@ -52,9 +52,9 @@ export function Login() {
   const s = useSubmit(async () => { signIn(await api.post('/v1/auth/login', f, { token: null })); nav('/') })
   if (status === 'in') return <Navigate to="/" replace />
   return (
-    <Frame title="Sign in" sub="Welcome back." foot={<>New here? <Link to="/signup">Create an organization</Link><br />Running HSIP? <Link to="/operator">Admin login</Link> · <Link to="/enterprise">See Enterprise options</Link></>}>
+    <Frame title="Sign in" sub="Welcome back." foot={<>New here? <Link to="/signup">Create a free account</Link><br />Running HSIP? <Link to="/operator">Admin login</Link> · <Link to="/enterprise">See Enterprise options</Link></>}>
       <form className="col" onSubmit={s.run}>
-        <label className="f">Work email<input type="email" autoComplete="username" required value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></label>
+        <label className="f">Email<input type="email" autoComplete="username" required value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></label>
         <label className="f">Password<input type="password" autoComplete="current-password" required value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /></label>
         {s.error && <div className="err">{s.error}</div>}
         <button className="btn primary" disabled={s.busy}>{s.busy ? 'Signing in…' : 'Sign in'}</button>
@@ -80,14 +80,14 @@ export function Signup() {
     )
   }
   return (
-    <Frame title="Create your organization" sub="Free to start. No payment details needed." foot={<>Already have an account? <Link to="/login">Sign in</Link></>}>
+    <Frame title="Create your free account" sub="For individuals and teams. No company or payment details needed." foot={<>Already have an account? <Link to="/login">Sign in</Link></>}>
       <form className="col" onSubmit={s.run}>
         <label className="f">Your name<input required autoComplete="name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
-        <label className="f">Company<input required value={f.org_name} onChange={(e) => setF({ ...f, org_name: e.target.value })} /></label>
-        <label className="f">Work email<input type="email" required autoComplete="username" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></label>
+        <label className="f">Workspace name<input required value={f.org_name} onChange={(e) => setF({ ...f, org_name: e.target.value })} /><span className="hint">Your company, your project, or just your own name.</span></label>
+        <label className="f">Email<input type="email" required autoComplete="username" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /><span className="hint">Any email works, personal or work.</span></label>
         <label className="f">Password<input type="password" required minLength={10} autoComplete="new-password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /><span className="hint">At least 10 characters.</span></label>
         {s.error && <div className="err">{s.error}</div>}
-        <button className="btn primary" disabled={s.busy}>{s.busy ? 'Creating…' : 'Create organization'}</button>
+        <button className="btn primary" disabled={s.busy}>{s.busy ? 'Creating…' : 'Create account'}</button>
       </form>
     </Frame>
   )
