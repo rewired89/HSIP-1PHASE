@@ -367,8 +367,8 @@ async fn credentials_are_not_interchangeable() {
     let (key, _) = api_key(&e, &t, "ingest", Some(&sid)).await;
     let rec = json!({"actor": "a", "action": "a.b", "payload_hash": "0".repeat(64)});
 
-    // A session token is not an API key.
-    let (st, _) = call(
+    // A session token is not an API key, and the answer says which one is needed.
+    let (st, v) = call(
         &e.app,
         "POST",
         "/v1/ingest",
@@ -377,6 +377,8 @@ async fn credentials_are_not_interchangeable() {
     )
     .await;
     assert_eq!(st, StatusCode::UNAUTHORIZED);
+    let msg = v["error"]["message"].as_str().unwrap();
+    assert!(msg.contains("needs an API key"), "{msg}");
     let (st, _) = call(
         &e.app,
         "GET",
@@ -398,7 +400,9 @@ async fn credentials_are_not_interchangeable() {
     assert_eq!(st, StatusCode::UNAUTHORIZED);
     let (st, _) = call(&e.app, "GET", "/v1/checkpoints", Some(&t.token), None).await;
     assert_eq!(st, StatusCode::UNAUTHORIZED);
-    let (st, _) = call(&e.app, "GET", "/v1/auth/me", Some(&key), None).await;
+    let (st, v) = call(&e.app, "GET", "/v1/auth/me", Some(&key), None).await;
+    let msg = v["error"]["message"].as_str().unwrap();
+    assert!(msg.contains("needs a signed-in session"), "{msg}");
     assert_eq!(st, StatusCode::UNAUTHORIZED);
     // Session-only routes need a session.
     let (st, _) = call(&e.app, "GET", "/v1/auth/me", None, None).await;

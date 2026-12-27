@@ -69,6 +69,11 @@ pub struct SessionUser {
 
 pub async fn session_user(state: &AppState, headers: &HeaderMap) -> ApiResult<SessionUser> {
     let token = bearer(headers).ok_or_else(|| ApiError::Unauthorized("sign in required".into()))?;
+    if token.starts_with("hsp_") {
+        return Err(ApiError::Unauthorized(
+            "this endpoint needs a signed-in session, not an API key".into(),
+        ));
+    }
     if !token.starts_with("hss_") {
         return Err(ApiError::Unauthorized("sign in required".into()));
     }
@@ -167,6 +172,11 @@ pub struct ApiKeyAuth {
 
 pub async fn api_key(state: &AppState, headers: &HeaderMap) -> ApiResult<ApiKeyAuth> {
     let token = bearer(headers).ok_or_else(|| ApiError::Unauthorized("missing API key".into()))?;
+    if token.starts_with("hss_") {
+        return Err(ApiError::Unauthorized(
+            "this endpoint needs an API key (hsp_...), not a sign-in session; create one under API keys in the console".into(),
+        ));
+    }
     if !token.starts_with("hsp_") {
         return Err(ApiError::Unauthorized("invalid API key".into()));
     }

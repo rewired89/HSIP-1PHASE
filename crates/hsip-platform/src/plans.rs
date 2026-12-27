@@ -29,6 +29,7 @@ pub const PLANS: &[Plan] = &[
         price_usd_month: Some(0),
         highlights: &[
             "Signed, hash-chained proofs",
+            "Batch anchoring + Bitcoin timestamps",
             "Public verification links",
             "Evidence packs up to 500 proofs",
         ],
@@ -43,9 +44,9 @@ pub const PLANS: &[Plan] = &[
         price_usd_month: Some(79),
         highlights: &[
             "Everything in Starter",
-            "Batch anchoring + OpenTimestamps",
+            "100x the monthly proofs of Starter",
             "Evidence packs up to 5,000 proofs",
-            "Role-based access",
+            "Room for 10 people and 10 streams",
         ],
     },
     Plan {
@@ -113,7 +114,7 @@ pub const SERVICES: &[Service] = &[
     Service {
         id: "bitcoin_anchor",
         name: "Bitcoin-backed timestamps",
-        summary: "Commit batch roots to Bitcoin through OpenTimestamps so history cannot be rewritten, even by us.",
+        summary: "Commit batch roots to Bitcoin through OpenTimestamps, so a record can be shown to have existed before a given block.",
         status: "available",
     },
     Service {
