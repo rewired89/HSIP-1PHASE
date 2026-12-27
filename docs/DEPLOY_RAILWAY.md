@@ -2,6 +2,8 @@
 
 About 15 minutes in the Railway website. Nothing to install. The image was built and started in testing on 2026-12-27 (port set by the host, disk owned by root, sign-up and every console page checked).
 
+> **Already live? Never set a new `HSP_MASTER_KEY`.** The first start without it creates `/data/master.key`, and everything is encrypted with that key. A different value stops the server from starting. Instead, back up the existing one: in Railway, right-click the service, **Copy SSH Command**, paste it in PowerShell (needs the Railway CLI, `brew install railway`), run `cat /data/master.key`, and save the 64 characters in your password manager. You may then set `HSP_MASTER_KEY` to that exact value.
+
 ## 1. Make two secret keys (PowerShell 7)
 
 Run this twice. The first result is `HSP_MASTER_KEY`, the second is `HSP_OPERATOR_KEY`.
