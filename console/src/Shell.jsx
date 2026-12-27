@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { NavLink, useLocation, useNavigate } from 'react-router-dom'
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from './auth.jsx'
 import Icon, { Logo } from './icons.jsx'
 import { Badge, ErrorBoundary } from './ui.jsx'
@@ -36,6 +36,16 @@ function useTheme() {
     try { localStorage.setItem('hsip_prove_theme', theme) } catch { /* storage blocked */ }
   }, [theme])
   return [theme, () => setTheme((t) => (t === 'auto' ? 'dark' : t === 'dark' ? 'light' : 'auto'))]
+}
+
+function GuestBanner({ endsAt }) {
+  const hours = Math.max(1, Math.ceil((endsAt - Date.now()) / 3600000))
+  return (
+    <div className="note warn row wrap" style={{ marginBottom: 16 }}>
+      <span className="grow">Guest pass: this workspace and its records are deleted in about {hours} hour{hours === 1 ? '' : 's'}. Stay in this browser, signing out ends the pass.</span>
+      <Link className="btn sm primary" to="/claim">Keep it, create a free account</Link>
+    </div>
+  )
 }
 
 export default function Shell({ children }) {
@@ -78,10 +88,10 @@ export default function Shell({ children }) {
         </nav>
         <div className="side-foot">
           <div className="who truncate">{user?.name}</div>
-          <div className="truncate" style={{ opacity: 0.7 }}>{user?.email}</div>
+          <div className="truncate" style={{ opacity: 0.7 }}>{user?.guest_expires_at ? '24-hour pass' : user?.email}</div>
           <div className="row" style={{ marginTop: 6 }}>
             <button onClick={cycleTheme}>Theme: {theme}</button>
-            <button className="right" onClick={() => signOut().then(() => nav('/'))}>Sign out</button>
+            <button className="right" onClick={() => (!user?.guest_expires_at || window.confirm('You cannot come back to a guest workspace after signing out. Sign out?')) && signOut().then(() => nav('/'))}>Sign out</button>
           </div>
         </div>
       </aside>
@@ -94,7 +104,7 @@ export default function Shell({ children }) {
           </div>
           <Badge kind="brand">{org?.role}</Badge>
         </div>
-        <main className="content"><ErrorBoundary key={loc.pathname}>{children}</ErrorBoundary></main>
+        <main className="content">{user?.guest_expires_at && <GuestBanner endsAt={user.guest_expires_at} />}<ErrorBoundary key={loc.pathname}>{children}</ErrorBoundary></main>
       </div>
     </div>
   )

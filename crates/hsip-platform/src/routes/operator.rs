@@ -30,7 +30,10 @@ pub async fn overview(State(s): State<AppState>, headers: HeaderMap) -> ApiResul
                    WHERE m.org_id = o.id AND m.role = 'owner' ORDER BY m.created_at ASC LIMIT 1),
                 (SELECT MAX(p.created_at) FROM proofs p
                    WHERE p.org_id = o.id AND p.stream_id IN (SELECT id FROM streams WHERE kind = 'user'))
-         FROM organizations o ORDER BY o.created_at DESC LIMIT 500",
+         FROM organizations o
+         WHERE NOT EXISTS (SELECT 1 FROM memberships gm JOIN users gu ON gu.id = gm.user_id
+                           WHERE gm.org_id = o.id AND gu.guest_expires_at IS NOT NULL)
+         ORDER BY o.created_at DESC LIMIT 500",
     )
     .fetch_all(&s.db)
     .await?;
@@ -53,7 +56,11 @@ pub async fn overview(State(s): State<AppState>, headers: HeaderMap) -> ApiResul
             "owner_email": r.try_get::<Option<String>,_>(9)?, "last_proof_at": r.try_get::<Option<i64>,_>(10)?,
         }));
     }
-    let users: i64 = sqlx::query("SELECT COUNT(*) FROM users")
+    let users: i64 = sqlx::query("SELECT COUNT(*) FROM users WHERE guest_expires_at IS NULL")
+        .fetch_one(&s.db)
+        .await?
+        .try_get(0)?;
+    let guests: i64 = sqlx::query("SELECT COUNT(*) FROM users WHERE guest_expires_at IS NOT NULL")
         .fetch_one(&s.db)
         .await?
         .try_get(0)?;
@@ -84,7 +91,7 @@ pub async fn overview(State(s): State<AppState>, headers: HeaderMap) -> ApiResul
         .try_get(0)?;
     Ok(Json(json!({
         "orgs": orgs,
-        "totals": { "orgs": orgs.len(), "users": users, "proofs": proofs, "unanchored": unanchored, "anchors": anchors,
+        "totals": { "orgs": orgs.len(), "users": users, "guests": guests, "proofs": proofs, "unanchored": unanchored, "anchors": anchors,
                     "ots_pending": pending_ots, "ots_unreachable": unreachable_ots, "leads": leads },
         "ots_enabled": s.cfg.ots_enabled,
     })))

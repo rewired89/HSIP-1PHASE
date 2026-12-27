@@ -5,6 +5,33 @@ import { useAuth, useOrg } from '../auth.jsx'
 import { fmtDate } from '../format.js'
 import { Badge, Card, CopyField, Gate, PageHeader, useLoad, useToast } from '../ui.jsx'
 
+function DeleteAccount() {
+  const { user, signOut } = useAuth()
+  const nav = useNavigate()
+  const [open, setOpen] = useState(false)
+  const [password, setPassword] = useState('')
+  const [err, setErr] = useState('')
+  const [busy, setBusy] = useState(false)
+  const guest = !!user?.guest_expires_at
+  const run = async (e) => {
+    e.preventDefault()
+    setErr(''); setBusy(true)
+    try { await api.post('/v1/auth/delete-account', { password }); nav('/'); await signOut() } catch (x) { setErr(x.message); setBusy(false) }
+  }
+  return (
+    <Card title="Delete account">
+      <p className="muted" style={{ marginTop: 0 }}>Deletes your account and every workspace only you own, with its records, keys and share links. This cannot be undone. Proof files and evidence packs you already downloaded still verify, so export what you need first. In workspaces you share, the activity log keeps your past actions.</p>
+      {!open ? <button className="btn danger" onClick={() => setOpen(true)}>Delete my account</button> : (
+        <form className="col" style={{ maxWidth: 360 }} onSubmit={run}>
+          {!guest && <label className="f">Your password<input type="password" required autoFocus autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></label>}
+          {err && <div className="err">{err}</div>}
+          <div className="row"><button type="button" className="btn" onClick={() => setOpen(false)}>Cancel</button><button className="btn danger" disabled={busy}>{busy ? 'Deleting…' : 'Delete everything now'}</button></div>
+        </form>
+      )}
+    </Card>
+  )
+}
+
 export default function Settings() {
   const org = useOrg()
   const { refresh, switchOrg } = useAuth()
@@ -94,6 +121,7 @@ export default function Settings() {
                 <button className="btn">Create</button>
               </form>
             </Card>
+            <DeleteAccount />
           </div>
         )}
       </Gate>

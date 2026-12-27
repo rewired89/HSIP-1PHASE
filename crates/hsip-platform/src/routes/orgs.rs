@@ -260,6 +260,7 @@ pub async fn request_plan(
     Json(r): Json<PlanRequest>,
 ) -> ApiResult<Json<Value>> {
     let m = auth::member(&s, &headers, &org).await?;
+    m.user.require_account()?;
     m.require_admin()?;
     if !plans::exists(&r.plan) {
         return Err(ApiError::BadRequest("unknown plan".into()));
@@ -294,6 +295,7 @@ pub async fn request_service(
     Json(r): Json<ServiceRequest>,
 ) -> ApiResult<Json<Value>> {
     let m = auth::member(&s, &headers, &org).await?;
+    m.user.require_account()?;
     m.require_admin()?;
     if !plans::service_exists(&r.service) {
         return Err(ApiError::BadRequest("unknown service".into()));

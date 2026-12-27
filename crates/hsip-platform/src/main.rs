@@ -1,5 +1,5 @@
 use anyhow::Result;
-use hsip_platform::{anchor, app, config::Config, state::AppState};
+use hsip_platform::{anchor, app, config::Config, removal, state::AppState};
 
 #[tokio::main]
 async fn main() -> Result<()> {
@@ -17,6 +17,7 @@ async fn main() -> Result<()> {
     let operator = cfg.operator_key.is_some();
     let state = AppState::new(cfg).await?;
     anchor::spawn(state.clone());
+    removal::spawn(state.clone());
 
     let listener = tokio::net::TcpListener::bind(&bind).await?;
     tracing::info!("HSIP listening on {bind} (public URL {public_url})");

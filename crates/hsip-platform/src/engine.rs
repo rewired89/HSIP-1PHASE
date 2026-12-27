@@ -558,11 +558,15 @@ async fn load_anchor(db: &AnyPool, anchor_id: &str) -> ApiResult<AnchorEntry> {
     .bind(anchor_id)
     .fetch_one(db)
     .await?;
-    let leaves =
-        sqlx::query("SELECT event_hash FROM proofs WHERE anchor_id = $1 ORDER BY merkle_index ASC")
-            .bind(anchor_id)
-            .fetch_all(db)
-            .await?;
+    // `anchor_leaves` holds the hashes of records deleted with their account.
+    let leaves = sqlx::query(
+        "SELECT event_hash, merkle_index FROM proofs WHERE anchor_id = $1
+         UNION ALL SELECT event_hash, merkle_index FROM anchor_leaves WHERE anchor_id = $1
+         ORDER BY merkle_index ASC",
+    )
+    .bind(anchor_id)
+    .fetch_all(db)
+    .await?;
     let raw: Vec<Vec<u8>> = leaves
         .iter()
         .map(|r| -> Result<Vec<u8>, ApiError> {

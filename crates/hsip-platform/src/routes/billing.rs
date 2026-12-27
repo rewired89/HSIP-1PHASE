@@ -88,6 +88,7 @@ pub async fn checkout(
     Json(r): Json<CheckoutReq>,
 ) -> ApiResult<Json<Value>> {
     let m = auth::member(&s, &headers, &org).await?;
+    m.user.require_account()?;
     m.require_owner()?;
     let c = cfg(&s)?;
     let price = price_for(c, &r.plan).ok_or_else(|| {
@@ -162,6 +163,7 @@ pub async fn portal(
     Path(org): Path<String>,
 ) -> ApiResult<Json<Value>> {
     let m = auth::member(&s, &headers, &org).await?;
+    m.user.require_account()?;
     m.require_owner()?;
     let c = cfg(&s)?;
     let row = sqlx::query("SELECT stripe_customer_id FROM organizations WHERE id = $1")

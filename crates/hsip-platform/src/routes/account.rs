@@ -12,11 +12,15 @@ use crate::{
     audit, auth, crypto,
     db::now_ms,
     errors::{ApiError, ApiResult},
+    removal,
     state::AppState,
 };
 
 const SESSION_TTL_MS: i64 = 14 * 24 * 3600 * 1000;
 const RESET_TTL_MS: i64 = 3600 * 1000;
+const GUEST_TTL_MS: i64 = 24 * 3600 * 1000;
+/// Guest passes alive at once, so they cannot fill the database.
+const MAX_GUESTS: i64 = 1000;
 
 #[derive(Serialize)]
 pub struct OrgSummary {
@@ -143,6 +147,10 @@ pub async fn create_org(
 }
 
 async fn new_session(state: &AppState, user_id: &str) -> ApiResult<String> {
+    new_session_until(state, user_id, now_ms() + SESSION_TTL_MS).await
+}
+
+async fn new_session_until(state: &AppState, user_id: &str, expires_at: i64) -> ApiResult<String> {
     let token = crypto::random_token("hss_");
     let now = now_ms();
     sqlx::query(
@@ -151,7 +159,7 @@ async fn new_session(state: &AppState, user_id: &str) -> ApiResult<String> {
     .bind(crypto::sha256_hex(&token))
     .bind(user_id)
     .bind(now)
-    .bind(now + SESSION_TTL_MS)
+    .bind(expires_at)
     .execute(&state.db)
     .await?;
     Ok(token)
@@ -218,19 +226,7 @@ pub async fn signup(
             other => other.into(),
         })?;
     let org_id = create_org(&s, &uid, &email, &r.org_name).await?;
-    // Every free sign-up is a prospect. Best effort: never fail sign-up over it.
-    if let Err(e) = sqlx::query("INSERT INTO leads (id, org_id, email, company, message, kind, created_at) VALUES ($1,$2,$3,$4,$5,'signup',$6)")
-        .bind(Uuid::new_v4().to_string())
-        .bind(&org_id)
-        .bind(&email)
-        .bind(r.org_name.trim())
-        .bind(format!("{name} signed up on the free plan"))
-        .bind(now_ms())
-        .execute(&s.db)
-        .await
-    {
-        tracing::error!(error = %e, "could not record signup lead");
-    }
+    record_signup_lead(&s, &org_id, &email, &r.org_name, name).await;
     let token = new_session(&s, &uid).await?;
     Ok(Json(json!({
         "token": token,
@@ -238,6 +234,193 @@ pub async fn signup(
         "orgs": orgs_for_user(&s, &uid).await?,
         "org_id": org_id,
     })))
+}
+
+/// Every free sign-up is a prospect. Best effort: never fail sign-up over it.
+async fn record_signup_lead(s: &AppState, org_id: &str, email: &str, company: &str, name: &str) {
+    if let Err(e) = sqlx::query("INSERT INTO leads (id, org_id, email, company, message, kind, created_at) VALUES ($1,$2,$3,$4,$5,'signup',$6)")
+        .bind(Uuid::new_v4().to_string())
+        .bind(org_id)
+        .bind(email)
+        .bind(company.trim())
+        .bind(format!("{name} signed up on the free plan"))
+        .bind(now_ms())
+        .execute(&s.db)
+        .await
+    {
+        tracing::error!(error = %e, "could not record signup lead");
+    }
+}
+
+/// A 24-hour guest pass: a real workspace with no email or password. It is
+/// deleted when the time is up unless `claim` turns it into an account.
+pub async fn guest(State(s): State<AppState>, headers: HeaderMap) -> ApiResult<Json<Value>> {
+    if !s.cfg.signup_open {
+        return Err(ApiError::Forbidden(
+            "guest passes are off on this deployment".into(),
+        ));
+    }
+    if !s.allow(
+        &format!("guest:{}", auth::client_ip(&headers)),
+        5,
+        3_600_000,
+    ) {
+        return Err(ApiError::TooManyRequests(
+            "too many guest passes from this address, try later or create a free account".into(),
+        ));
+    }
+    let alive: i64 = sqlx::query("SELECT COUNT(*) FROM users WHERE guest_expires_at IS NOT NULL")
+        .fetch_one(&s.db)
+        .await?
+        .try_get(0)?;
+    if alive >= MAX_GUESTS {
+        return Err(ApiError::TooManyRequests(
+            "all guest passes are in use right now, create a free account instead".into(),
+        ));
+    }
+    let uid = Uuid::new_v4().to_string();
+    let email = format!("guest-{}@guest.invalid", Uuid::new_v4().simple());
+    let now = now_ms();
+    let ends = now + GUEST_TTL_MS;
+    // `!` is not a password hash, so no password can ever match it.
+    sqlx::query("INSERT INTO users (id, email, name, password_hash, created_at, last_login_at, guest_expires_at) VALUES ($1,$2,'Guest','!',$3,$3,$4)")
+        .bind(&uid)
+        .bind(&email)
+        .bind(now)
+        .bind(ends)
+        .execute(&s.db)
+        .await?;
+    let org_id = create_org(&s, &uid, &email, "Guest workspace").await?;
+    let token = new_session_until(&s, &uid, ends).await?;
+    Ok(Json(json!({
+        "token": token,
+        "user": { "id": uid, "email": email, "name": "Guest", "guest_expires_at": ends },
+        "orgs": orgs_for_user(&s, &uid).await?,
+        "org_id": org_id,
+    })))
+}
+
+/// Turns a guest pass into a normal free account, keeping its records and keys.
+pub async fn claim(
+    State(s): State<AppState>,
+    headers: HeaderMap,
+    Json(r): Json<SignupReq>,
+) -> ApiResult<Json<Value>> {
+    let u = auth::session_user(&s, &headers).await?;
+    if u.guest_expires_at.is_none() {
+        return Err(ApiError::BadRequest("you already have an account".into()));
+    }
+    if !s.allow(&format!("claim:{}", u.id), 20, 3_600_000) {
+        return Err(ApiError::TooManyRequests(
+            "too many attempts, try later".into(),
+        ));
+    }
+    let email = r.email.trim().to_lowercase();
+    if !valid_email(&email) {
+        return Err(ApiError::BadRequest("enter a valid email address".into()));
+    }
+    check_password(&r.password)?;
+    let name = r.name.trim();
+    if name.is_empty() || name.len() > 100 {
+        return Err(ApiError::BadRequest("name must be 1-100 characters".into()));
+    }
+    let org_name = r.org_name.trim();
+    if org_name.len() < 2 || org_name.len() > 80 {
+        return Err(ApiError::BadRequest(
+            "organization name must be 2-80 characters".into(),
+        ));
+    }
+    let hash = crypto::hash_password(&r.password, s.cfg.fast_password_hash)?;
+    let org_id = orgs_for_user(&s, &u.id)
+        .await?
+        .into_iter()
+        .next()
+        .ok_or_else(ApiError::internal)?
+        .id;
+    let mut tx = s.db.begin().await?;
+    let res = sqlx::query("UPDATE users SET email = $1, name = $2, password_hash = $3, guest_expires_at = NULL WHERE id = $4 AND guest_expires_at IS NOT NULL")
+        .bind(&email)
+        .bind(name)
+        .bind(&hash)
+        .bind(&u.id)
+        .execute(&mut *tx)
+        .await
+        .map_err(|e| match e {
+            sqlx::Error::Database(d) if d.is_unique_violation() => ApiError::Conflict("an account with this email already exists, sign in instead".into()),
+            other => other.into(),
+        })?;
+    if res.rows_affected() == 0 {
+        return Err(ApiError::Unauthorized("this guest pass has ended".into()));
+    }
+    sqlx::query("UPDATE organizations SET name = $1 WHERE id = $2")
+        .bind(org_name)
+        .bind(&org_id)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query("DELETE FROM sessions WHERE user_id = $1")
+        .bind(&u.id)
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    record_signup_lead(&s, &org_id, &email, org_name, name).await;
+    audit::log(
+        &s,
+        &org_id,
+        &format!("user:{email}"),
+        "user.guest_became_account",
+        &email,
+        "",
+    )
+    .await;
+    let token = new_session(&s, &u.id).await?;
+    Ok(Json(json!({
+        "token": token,
+        "user": { "id": u.id, "email": email, "name": name },
+        "orgs": orgs_for_user(&s, &u.id).await?,
+        "org_id": org_id,
+    })))
+}
+
+#[derive(Deserialize)]
+pub struct DeleteReq {
+    #[serde(default)]
+    pub password: String,
+}
+
+/// Deletes the signed-in account and every organization only this person owns.
+/// The password is asked again: a session left open must not be enough.
+pub async fn delete_account(
+    State(s): State<AppState>,
+    headers: HeaderMap,
+    Json(r): Json<DeleteReq>,
+) -> ApiResult<Json<Value>> {
+    let u = auth::session_user(&s, &headers).await?;
+    if !s.allow(&format!("delete:{}", u.id), 5, 15 * 60_000) {
+        return Err(ApiError::TooManyRequests(
+            "too many attempts, wait a few minutes".into(),
+        ));
+    }
+    if u.guest_expires_at.is_none() {
+        let hash: String = sqlx::query("SELECT password_hash FROM users WHERE id = $1")
+            .bind(&u.id)
+            .fetch_one(&s.db)
+            .await?
+            .try_get(0)?;
+        if !crypto::verify_password(&r.password, &hash) {
+            return Err(ApiError::Forbidden("incorrect password".into()));
+        }
+    }
+    removal::delete_account(&s, &u.id, &u.email, None).await?;
+    if u.guest_expires_at.is_none() {
+        crate::email::send(
+            &s,
+            &u.email,
+            "Your HSIP account was deleted",
+            "Your HSIP account and the workspaces only you owned were deleted, as you asked.",
+        )
+        .await;
+    }
+    Ok(Json(json!({ "ok": true })))
 }
 
 #[derive(Deserialize)]
@@ -313,7 +496,7 @@ pub async fn logout(State(s): State<AppState>, headers: HeaderMap) -> ApiResult<
 pub async fn me(State(s): State<AppState>, headers: HeaderMap) -> ApiResult<Json<Value>> {
     let u = auth::session_user(&s, &headers).await?;
     Ok(Json(json!({
-        "user": { "id": u.id, "email": u.email, "name": u.name },
+        "user": { "id": u.id, "email": u.email, "name": u.name, "guest_expires_at": u.guest_expires_at },
         "orgs": orgs_for_user(&s, &u.id).await?,
     })))
 }
@@ -483,6 +666,7 @@ pub async fn new_org(
     Json(r): Json<CreateOrgReq>,
 ) -> ApiResult<Json<Value>> {
     let u = auth::session_user(&s, &headers).await?;
+    u.require_account()?;
     if !s.cfg.signup_open {
         return Err(ApiError::Forbidden(
             "creating organizations is disabled on this deployment".into(),

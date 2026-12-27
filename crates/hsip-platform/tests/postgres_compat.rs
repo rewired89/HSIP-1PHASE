@@ -183,6 +183,43 @@ async fn core_flow_on_postgres() {
     let (st, _) = call(&e.app, "GET", "/v1/auth/me", Some(&t.token), None).await;
     assert_eq!(st, StatusCode::UNAUTHORIZED);
 
+    // Guest pass, expiry and account deletion.
+    let (st, g) = call(&e.app, "POST", "/v1/auth/guest", None, None).await;
+    assert_eq!(st, StatusCode::OK, "{g}");
+    sqlx::query("UPDATE users SET guest_expires_at = $1 WHERE guest_expires_at IS NOT NULL")
+        .bind(1_i64)
+        .execute(&e.state.db)
+        .await
+        .unwrap();
+    assert_eq!(
+        hsip_platform::removal::sweep_guests(&e.state)
+            .await
+            .unwrap(),
+        1
+    );
+    let (uid, email): (String, String) = {
+        let r = sqlx::query("SELECT u.id, u.email FROM users u JOIN memberships m ON m.user_id = u.id WHERE m.org_id = $1")
+            .bind(&t.org)
+            .fetch_one(&e.state.db)
+            .await
+            .unwrap();
+        (sqlx::Row::get(&r, 0), sqlx::Row::get(&r, 1))
+    };
+    assert!(
+        hsip_platform::removal::delete_account(&e.state, &uid, &email, None)
+            .await
+            .unwrap()
+    );
+    let left: i64 = sqlx::Row::get(
+        &sqlx::query("SELECT COUNT(*) FROM proofs WHERE org_id = $1")
+            .bind(&t.org)
+            .fetch_one(&e.state.db)
+            .await
+            .unwrap(),
+        0,
+    );
+    assert_eq!(left, 0);
+
     sqlx::query(sqlx::AssertSqlSafe(format!(
         "DROP DATABASE {dbname} WITH (FORCE)"
     )))

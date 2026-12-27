@@ -16,6 +16,7 @@ pub mod engine;
 pub mod errors;
 pub mod plans;
 pub mod qb;
+pub mod removal;
 pub mod report;
 pub mod routes;
 pub mod state;

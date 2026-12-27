@@ -71,6 +71,7 @@ pub async fn invite(
     Json(r): Json<InviteReq>,
 ) -> ApiResult<Json<Value>> {
     let m = auth::member(&s, &headers, &org).await?;
+    m.user.require_account()?;
     m.require_admin()?;
     let role = Role::parse(&r.role).ok_or_else(|| {
         ApiError::BadRequest("role must be owner, admin, developer or auditor".into())

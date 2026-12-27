@@ -104,6 +104,11 @@ impl AppState {
         Ok(key)
     }
 
+    /// Drops the cached signing key of a deleted organization.
+    pub fn forget_org(&self, org_id: &str) {
+        self.org_keys.remove(org_id);
+    }
+
     /// Fixed-window counter. Returns false once `limit` hits within `window_ms`.
     pub fn allow(&self, bucket: &str, limit: u32, window_ms: i64) -> bool {
         let now = db::now_ms();

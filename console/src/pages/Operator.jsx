@@ -45,7 +45,7 @@ function Console({ opKey, onLock }) {
       {({ ov, leads }) => (
         <div className="col" style={{ gap: 16 }}>
           <div className="grid g4">
-            <Stat label="Organizations" value={fmtNum(ov.totals.orgs)} detail={`${fmtNum(ov.totals.users)} users`} />
+            <Stat label="Organizations" value={fmtNum(ov.totals.orgs)} detail={`${fmtNum(ov.totals.users)} users · ${fmtNum(ov.totals.guests)} guest passes now`} />
             <Stat label="Proofs stored" value={fmtNum(ov.totals.proofs)} detail={`${fmtNum(ov.totals.unanchored)} awaiting anchor`} />
             <Stat label="Anchor batches" value={fmtNum(ov.totals.anchors)} detail={ov.ots_enabled ? `${ov.totals.ots_pending} pending · ${ov.totals.ots_unreachable} retrying` : 'OpenTimestamps off'} />
             <Stat label="Leads" value={fmtNum(ov.totals.leads)} />

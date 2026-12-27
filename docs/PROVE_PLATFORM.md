@@ -82,6 +82,10 @@ GET  /v1/checkpoints       signed stream heads (?stream=&after_seq=&limit=), kee
 
 Public (no auth): `POST /v1/verify` (bundle or evidence pack), `POST /v1/verify/match` (compare original content with a bundle), `GET /v1/public/shares/:token`, `GET /v1/public/orgs/:slug` (published key), `POST /v1/leads`, `GET /v1/meta` (plans and services), `GET /health`.
 
+Guest pass: `POST /v1/auth/guest` (no email or password; 5 an hour per IP, 1,000 alive at once, only while sign-up is open) opens a normal free workspace for 24 hours. Guests cannot invite people, pay or send requests. `POST /v1/auth/claim {email, password, name, org_name}` turns the pass into an account and keeps its records and keys; otherwise `removal::sweep_guests` deletes it within about five minutes of expiry (or at the next start, if the app was asleep).
+
+Account deletion: `POST /v1/auth/delete-account {password}` deletes the person and every organization only they own. It answers 409 while teammates have no other owner, or while a paid subscription is active. What stays: the bare record hashes of batches shared with other customers (`anchor_leaves`, no names or labels), Stripe's own payment records, backups until they expire, and past actions in the activity log of organizations the person shared. Proof files already downloaded still verify.
+
 Password reset (no session): `POST /v1/auth/forgot-password {email}` emails a link (same answer for unknown addresses; 3 an hour per address, 10 per IP; 400 when `HSP_EMAIL_*` is unset, and the console then hides the link), `POST /v1/auth/reset-password {token, password}` sets the password. Links (`hsr_`) work once, for one hour, are stored only as SHA-256, and a reset signs the account out everywhere. API keys are not affected.
 
 Console API (Bearer `hss_...` session, under `/v1/orgs/:org/...`): overview, usage, streams (+ integrity check), proofs (list with filters, detail, share), shares, api-keys, members, invites, evidence (create, list, pack, printable report), plan-request, service-request. Accounts: `/v1/auth/{signup,login,logout,me,invite/:token,accept-invite}`, `POST /v1/orgs`.

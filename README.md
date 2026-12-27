@@ -6,6 +6,8 @@ Your systems send a SHA-256 fingerprint of each decision. HSIP signs it, chains 
 
 > A proof shows that a record existed, unaltered, at a given time. It does not show the decision was right.
 
+**Try it:** https://hsip-platform-production.up.railway.app (a 24-hour guest pass needs no email).
+
 ## How it works
 
 1. **Record.** `POST /v1/ingest` with the hash of a decision. Back comes a signed, chained proof.

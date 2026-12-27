@@ -4,6 +4,7 @@ import { api } from '../api.js'
 import { money, fmtNum } from '../format.js'
 import { Logo } from '../icons.jsx'
 import { Card, useToast } from '../ui.jsx'
+import { GuestButton } from './AuthPages.jsx'
 import { ServiceGrid } from './Enterprise.jsx'
 
 export function PublicFrame({ children }) {
@@ -23,10 +24,10 @@ export function PublicFrame({ children }) {
 }
 
 const FEATURES = [
-  ['Tamper-evident by construction', 'Each record is signed and chained to the one before it. Editing, deleting or reordering anything breaks the chain in a way anyone can detect.'],
-  ['Your data never leaves', 'You send a SHA-256 fingerprint, not the record. We cannot read, leak or be subpoenaed for what we never received.'],
-  ['Independent verification', 'Auditors verify with an open-source tool, offline, with no account and no need to trust us. Our word is not part of the proof.'],
-  ['Time you cannot backdate', 'Records are batched into signed Merkle trees and optionally committed to Bitcoin through OpenTimestamps.'],
+  ['Tamper-evident by construction', 'Each record is signed and chained to the one before it. Change a record or its place in the chain and the check fails. Keep the signed checkpoints and a cut-off or rolled-back history shows too.'],
+  ['Your data never leaves', 'You send a SHA-256 fingerprint, not the record. We never receive the record itself. Labels you add are readable unless you turn on private labels.'],
+  ['Independent verification', 'Auditors verify with an open-source tool, offline, with no account. They compare your key fingerprint with the one you gave them, and you can hold the signing key yourself.'],
+  ['Outside evidence of time', 'Records are batched into signed Merkle trees and committed to Bitcoin through OpenTimestamps. Until Bitcoin confirms, the proof says pending.'],
   ['Evidence packs on demand', 'Export a signed, complete, verifiable record of a period for a regulator, a counterparty or a court, plus a printable report.'],
   ['Built for teams', 'Streams per system, scoped API keys, owner / admin / developer / auditor roles, and a signed audit trail of our own actions.'],
 ]
@@ -53,9 +54,10 @@ export default function Landing() {
         <div>
           <span className="badge brand">For AI agents, automated decisions and regulated workflows</span>
           <h1 style={{ marginTop: 14 }}>When someone asks what your AI did, hand them proof.</h1>
-          <p className="lead">When a regulator, customer or court asks what your system decided on a given day, give them one file they can check without trusting you. Your data never leaves your systems.</p>
+          <p className="lead">When a regulator, customer or court asks what your system decided on a given day, give them one file they can check for themselves. Your records never leave your systems.</p>
           <div className="row wrap">
             <Link to="/signup" className="btn primary" style={{ padding: '11px 20px' }}>Start free</Link>
+            <GuestButton style={{ padding: '11px 20px' }} />
             <a href="#contact" className="btn" style={{ padding: '11px 20px' }}>Talk to sales</a>
           </div>
           <p className="small muted" style={{ marginTop: 14 }}>Free plan includes {fmtNum(plans[0]?.proofs_per_month ?? 1000)} proofs a month. No card required.</p>

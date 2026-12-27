@@ -66,6 +66,48 @@ export function Login() {
   )
 }
 
+/** Opens a 24-hour guest workspace: no email, no password. */
+export function GuestButton({ className = 'btn', style }) {
+  const { signIn } = useAuth()
+  const nav = useNavigate()
+  const s = useSubmit(async () => { signIn(await api.post('/v1/auth/guest', {}, { token: null })); nav('/') })
+  return (
+    <>
+      <button type="button" className={className} style={style} disabled={s.busy} onClick={s.run}>{s.busy ? 'Opening…' : 'Try it for 24 hours, no email'}</button>
+      {s.error && <div className="err">{s.error}</div>}
+    </>
+  )
+}
+
+/** A guest becoming a normal free account, keeping the workspace. */
+export function Claim() {
+  const { status, user, signIn } = useAuth()
+  const nav = useNavigate()
+  const [f, setF] = useState({ name: '', org_name: '', email: '', password: '' })
+  const s = useSubmit(async () => { const r = await api.post('/v1/auth/claim', f); nav('/'); signIn(r) })
+  if (status === 'loading') return <Loading />
+  if (status !== 'in') return <Navigate to="/signup" replace />
+  if (!user.guest_expires_at) return <Navigate to="/" replace />
+  return (
+    <Frame title="Keep your workspace" sub="Create a free account. Your streams, records and API keys stay as they are." foot={<Link to="/">Back to the workspace</Link>}>
+      <AccountForm f={f} setF={setF} s={s} />
+    </Frame>
+  )
+}
+
+function AccountForm({ f, setF, s }) {
+  return (
+    <form className="col" onSubmit={s.run}>
+      <label className="f">Your name<input required autoComplete="name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
+      <label className="f">Workspace name<input required minLength={2} value={f.org_name} onChange={(e) => setF({ ...f, org_name: e.target.value })} /><span className="hint">Your company, your project, or just your own name.</span></label>
+      <label className="f">Email<input type="email" required autoComplete="username" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /><span className="hint">Any email works, personal or work.</span></label>
+      <label className="f">Password<input type="password" required minLength={10} autoComplete="new-password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /><span className="hint">At least 10 characters.</span></label>
+      {s.error && <div className="err">{s.error}</div>}
+      <button className="btn primary" disabled={s.busy}>{s.busy ? 'Creating…' : 'Create account'}</button>
+    </form>
+  )
+}
+
 export function ForgotPassword() {
   const [email, setEmail] = useState('')
   const [sent, setSent] = useState(false)
@@ -133,14 +175,8 @@ export function Signup() {
   }
   return (
     <Frame title="Create your free account" sub="For individuals and teams. No company or payment details needed." foot={<>Already have an account? <Link to="/login">Sign in</Link></>}>
-      <form className="col" onSubmit={s.run}>
-        <label className="f">Your name<input required autoComplete="name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
-        <label className="f">Workspace name<input required value={f.org_name} onChange={(e) => setF({ ...f, org_name: e.target.value })} /><span className="hint">Your company, your project, or just your own name.</span></label>
-        <label className="f">Email<input type="email" required autoComplete="username" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /><span className="hint">Any email works, personal or work.</span></label>
-        <label className="f">Password<input type="password" required minLength={10} autoComplete="new-password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /><span className="hint">At least 10 characters.</span></label>
-        {s.error && <div className="err">{s.error}</div>}
-        <button className="btn primary" disabled={s.busy}>{s.busy ? 'Creating…' : 'Create account'}</button>
-      </form>
+      <AccountForm f={f} setF={setF} s={s} />
+      <div className="col" style={{ marginTop: 12 }}><GuestButton /></div>
     </Frame>
   )
 }

@@ -34,6 +34,9 @@ pub fn api(state: AppState) -> Router {
         .route("/v1/leads", post(public::lead))
         // accounts
         .route("/v1/auth/signup", post(account::signup))
+        .route("/v1/auth/guest", post(account::guest))
+        .route("/v1/auth/claim", post(account::claim))
+        .route("/v1/auth/delete-account", post(account::delete_account))
         .route("/v1/auth/login", post(account::login))
         .route("/v1/auth/logout", post(account::logout))
         .route("/v1/auth/forgot-password", post(account::forgot_password))

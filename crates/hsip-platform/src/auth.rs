@@ -65,6 +65,22 @@ pub struct SessionUser {
     pub email: String,
     pub name: String,
     pub token_hash: String,
+    /// Set for a 24-hour guest pass: when it and its records are deleted.
+    pub guest_expires_at: Option<i64>,
+}
+
+impl SessionUser {
+    /// Guests may try everything that stays inside their own workspace, but
+    /// not send email, pay, or leave requests.
+    pub fn require_account(&self) -> ApiResult<()> {
+        if self.guest_expires_at.is_some() {
+            return Err(ApiError::Forbidden(
+                "this needs a free account: create one and everything you made as a guest is kept"
+                    .into(),
+            ));
+        }
+        Ok(())
+    }
 }
 
 pub async fn session_user(state: &AppState, headers: &HeaderMap) -> ApiResult<SessionUser> {
@@ -79,13 +95,17 @@ pub async fn session_user(state: &AppState, headers: &HeaderMap) -> ApiResult<Se
     }
     let th = crypto::sha256_hex(token);
     let row = sqlx::query(
-        "SELECT u.id, u.email, u.name, s.expires_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = $1",
+        "SELECT u.id, u.email, u.name, s.expires_at, u.guest_expires_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = $1",
     )
     .bind(&th)
     .fetch_optional(&state.db)
     .await?
     .ok_or_else(|| ApiError::Unauthorized("session expired, sign in again".into()))?;
     let exp: i64 = row.try_get(3)?;
+    let guest_expires_at: Option<i64> = row.try_get(4)?;
+    if guest_expires_at.is_some_and(|g| g < now_ms()) {
+        return Err(ApiError::Unauthorized("this guest pass has ended".into()));
+    }
     if exp < now_ms() {
         let _ = sqlx::query("DELETE FROM sessions WHERE token_hash = $1")
             .bind(&th)
@@ -100,6 +120,7 @@ pub async fn session_user(state: &AppState, headers: &HeaderMap) -> ApiResult<Se
         email: row.try_get(1)?,
         name: row.try_get(2)?,
         token_hash: th,
+        guest_expires_at,
     })
 }
 
