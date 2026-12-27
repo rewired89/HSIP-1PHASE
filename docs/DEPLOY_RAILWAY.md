@@ -26,6 +26,15 @@ railway ssh -p 3daae0bc-844d-4c1e-9e32-8f13fc97c3f3 -e production -s hsip-platfo
 
 `ssh-keygen` asks for a passphrase: press Enter twice for none. The last command asks to register your SSH key the first time: accept. It prints 64 characters. Save them in your password manager, and never paste them in a chat. If it cannot connect, the app may be asleep: open the site once and try again.
 
+## Turn on email (password reset, invitations)
+
+You need a domain you own: mail services only send to your customers from an address on a domain you have verified (the `up.railway.app` address does not count).
+
+1. Create an account at resend.com, add your domain, and add the DNS records it shows at the place you bought the domain. Wait until it says verified.
+2. Create an API key.
+3. In Railway, **Variables**: `HSP_EMAIL_API_KEY` = the key, `HSP_EMAIL_FROM` = for example `HSIP <no-reply@yourdomain.com>`. Deploy.
+4. On the sign-in page, "Forgot your password?" now appears. Try it with your own account.
+
 ## Turn on payments (Stripe)
 
 Do everything in Stripe's test mode (a sandbox) first, then repeat with live mode. Keys and price IDs differ between the two.

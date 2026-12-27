@@ -11,10 +11,10 @@ function Frame({ title, sub, children, foot }) {
       <div className="auth-art">
         <div className="row" style={{ gap: 12 }}><Logo size={36} /><strong style={{ fontSize: 18 }}>HSIP</strong></div>
         <h1>Evidence that holds up when someone asks, “how do we know?”</h1>
-        <p>Every decision your systems make becomes a signed, hash-chained, independently verifiable record. We hold fingerprints, never your data.</p>
+        <p>Every decision your systems make becomes a signed, hash-chained, independently verifiable record. We store a fingerprint of each record and the labels you choose to send, never the record itself.</p>
         <ul>
-          <li>Tamper-evident: edits, deletions and reordering are detectable</li>
-          <li>Verifiable offline by auditors, with no account and no trust in us</li>
+          <li>Tamper-evident: a changed record or a broken chain shows up when checked</li>
+          <li>Auditors can check records offline with open tools, no account needed</li>
           <li>Exportable evidence packs for regulators and counterparties</li>
         </ul>
       </div>
@@ -49,6 +49,8 @@ export function Login() {
   const { status, signIn } = useAuth()
   const nav = useNavigate()
   const [f, setF] = useState({ email: '', password: '' })
+  const [canReset, setCanReset] = useState(false)
+  useEffect(() => { api.get('/v1/meta', { token: null }).then((m) => setCanReset(!!m.email_enabled)).catch(() => {}) }, [])
   const s = useSubmit(async () => { signIn(await api.post('/v1/auth/login', f, { token: null })); nav('/') })
   if (status === 'in') return <Navigate to="/" replace />
   return (
@@ -58,6 +60,56 @@ export function Login() {
         <label className="f">Password<input type="password" autoComplete="current-password" required value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /></label>
         {s.error && <div className="err">{s.error}</div>}
         <button className="btn primary" disabled={s.busy}>{s.busy ? 'Signing in…' : 'Sign in'}</button>
+        {canReset && <Link className="small" to="/forgot-password">Forgot your password?</Link>}
+      </form>
+    </Frame>
+  )
+}
+
+export function ForgotPassword() {
+  const [email, setEmail] = useState('')
+  const [sent, setSent] = useState(false)
+  const s = useSubmit(async () => { await api.post('/v1/auth/forgot-password', { email }, { token: null }); setSent(true) })
+  const back = <Link to="/login">Back to sign in</Link>
+  if (sent) {
+    return (
+      <Frame title="Check your email" sub={`If ${email} has an account, a reset link is on its way. It works once, for one hour.`} foot={back}>
+        <div className="note">Nothing after a few minutes? Check your spam folder and that the address is right.</div>
+      </Frame>
+    )
+  }
+  return (
+    <Frame title="Reset your password" sub="We will email you a link to choose a new one." foot={back}>
+      <form className="col" onSubmit={s.run}>
+        <label className="f">Email<input type="email" autoComplete="username" required autoFocus value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+        {s.error && <div className="err">{s.error}</div>}
+        <button className="btn primary" disabled={s.busy}>{s.busy ? 'Sending…' : 'Send reset link'}</button>
+      </form>
+    </Frame>
+  )
+}
+
+export function ResetPassword() {
+  // The token sits after `#`, so it is never sent to the server in a URL.
+  const [token] = useState(() => window.location.hash.slice(1))
+  const [f, setF] = useState({ a: '', b: '' })
+  const [done, setDone] = useState(false)
+  useEffect(() => { window.history.replaceState(null, '', window.location.pathname) }, [])
+  const s = useSubmit(async () => {
+    if (f.a !== f.b) throw new Error('The two passwords do not match.')
+    await api.post('/v1/auth/reset-password', { token, password: f.a }, { token: null })
+    setDone(true)
+  })
+  const again = <Link to="/forgot-password">Ask for a new link</Link>
+  if (done) return <Frame title="Password changed" sub="Every device was signed out." foot={null}><Link className="btn primary" to="/login">Sign in</Link></Frame>
+  if (!token) return <Frame title="This link is incomplete" sub="Open the full link from your email, or ask for a new one." foot={again}><div /></Frame>
+  return (
+    <Frame title="Choose a new password" sub="You will be signed out on every device." foot={again}>
+      <form className="col" onSubmit={s.run}>
+        <label className="f">New password<input type="password" required minLength={10} autoFocus autoComplete="new-password" value={f.a} onChange={(e) => setF({ ...f, a: e.target.value })} /><span className="hint">At least 10 characters.</span></label>
+        <label className="f">Repeat it<input type="password" required minLength={10} autoComplete="new-password" value={f.b} onChange={(e) => setF({ ...f, b: e.target.value })} /></label>
+        {s.error && <div className="err">{s.error}</div>}
+        <button className="btn primary" disabled={s.busy}>{s.busy ? 'Saving…' : 'Change password'}</button>
       </form>
     </Frame>
   )

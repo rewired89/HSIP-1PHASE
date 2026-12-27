@@ -16,6 +16,7 @@ use crate::{
 };
 
 const SESSION_TTL_MS: i64 = 14 * 24 * 3600 * 1000;
+const RESET_TTL_MS: i64 = 3600 * 1000;
 
 #[derive(Serialize)]
 pub struct OrgSummary {
@@ -315,6 +316,159 @@ pub async fn me(State(s): State<AppState>, headers: HeaderMap) -> ApiResult<Json
         "user": { "id": u.id, "email": u.email, "name": u.name },
         "orgs": orgs_for_user(&s, &u.id).await?,
     })))
+}
+
+#[derive(Deserialize)]
+pub struct ForgotReq {
+    pub email: String,
+}
+
+/// Ask for a password reset link by email. The answer is the same whether or
+/// not the address has an account, and the lookup and the email happen after
+/// the answer, so neither the text nor the timing reveals who is registered.
+pub async fn forgot_password(
+    State(s): State<AppState>,
+    headers: HeaderMap,
+    Json(r): Json<ForgotReq>,
+) -> ApiResult<Json<Value>> {
+    if s.cfg.email.is_none() {
+        return Err(ApiError::BadRequest(
+            "password reset by email is not switched on for this server".into(),
+        ));
+    }
+    let email = r.email.trim().to_lowercase();
+    if !valid_email(&email) {
+        return Err(ApiError::BadRequest("enter a valid email address".into()));
+    }
+    let ip = auth::client_ip(&headers);
+    if !s.allow(&format!("forgotip:{ip}"), 10, 3_600_000)
+        || !s.allow(&format!("forgot:{email}"), 3, 3_600_000)
+    {
+        return Err(ApiError::TooManyRequests(
+            "too many reset requests, try again in an hour".into(),
+        ));
+    }
+    tokio::spawn(async move {
+        if let Err(e) = send_reset_link(&s, &email).await {
+            tracing::error!(error = ?e, "could not create a password reset");
+        }
+    });
+    Ok(Json(json!({ "ok": true })))
+}
+
+async fn send_reset_link(s: &AppState, email: &str) -> ApiResult<()> {
+    let now = now_ms();
+    sqlx::query("DELETE FROM password_resets WHERE expires_at < $1")
+        .bind(now)
+        .execute(&s.db)
+        .await?;
+    let Some(row) = sqlx::query("SELECT id FROM users WHERE email = $1")
+        .bind(email)
+        .fetch_optional(&s.db)
+        .await?
+    else {
+        return Ok(());
+    };
+    let uid: String = row.try_get(0)?;
+    let token = crypto::random_token("hsr_");
+    sqlx::query("INSERT INTO password_resets (token_hash, user_id, created_at, expires_at) VALUES ($1,$2,$3,$4)")
+        .bind(crypto::sha256_hex(&token))
+        .bind(&uid)
+        .bind(now)
+        .bind(now + RESET_TTL_MS)
+        .execute(&s.db)
+        .await?;
+    // After `#` so browsers never send the token to a server or in a referrer.
+    let link = format!("{}/reset-password#{token}", s.cfg.public_url);
+    crate::email::send(
+        s,
+        email,
+        "Reset your HSIP password",
+        &format!("Someone asked to reset the password for this HSIP account.\n\nChoose a new password here (works once, for one hour):\n{link}\n\nIf this was not you, ignore this email. Your password has not changed."),
+    )
+    .await;
+    Ok(())
+}
+
+#[derive(Deserialize)]
+pub struct ResetReq {
+    pub token: String,
+    pub password: String,
+}
+
+/// Set a new password with an emailed link. Uses up every link the account
+/// has and signs it out everywhere.
+pub async fn reset_password(
+    State(s): State<AppState>,
+    headers: HeaderMap,
+    Json(r): Json<ResetReq>,
+) -> ApiResult<Json<Value>> {
+    let ip = auth::client_ip(&headers);
+    if !s.allow(&format!("reset:{ip}"), 20, 3_600_000) {
+        return Err(ApiError::TooManyRequests(
+            "too many attempts, try later".into(),
+        ));
+    }
+    check_password(&r.password)?;
+    let bad = || {
+        ApiError::BadRequest(
+            "this reset link has expired or was already used, ask for a new one".into(),
+        )
+    };
+    let th = crypto::sha256_hex(&r.token);
+    let Some(row) = sqlx::query("SELECT u.id, u.email FROM password_resets p JOIN users u ON u.id = p.user_id WHERE p.token_hash = $1 AND p.expires_at > $2")
+        .bind(&th)
+        .bind(now_ms())
+        .fetch_optional(&s.db)
+        .await?
+    else {
+        tracing::warn!(ip = ?ip, "password reset link rejected");
+        return Err(bad());
+    };
+    let (uid, email): (String, String) = (row.try_get(0)?, row.try_get(1)?);
+    let hash = crypto::hash_password(&r.password, s.cfg.fast_password_hash)?;
+    let mut tx = s.db.begin().await?;
+    // Deleting the link first makes it single use even for two requests at once.
+    let used = sqlx::query("DELETE FROM password_resets WHERE token_hash = $1")
+        .bind(&th)
+        .execute(&mut *tx)
+        .await?;
+    if used.rows_affected() == 0 {
+        return Err(bad());
+    }
+    sqlx::query("UPDATE users SET password_hash = $1 WHERE id = $2")
+        .bind(&hash)
+        .bind(&uid)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query("DELETE FROM password_resets WHERE user_id = $1")
+        .bind(&uid)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query("DELETE FROM sessions WHERE user_id = $1")
+        .bind(&uid)
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    for o in orgs_for_user(&s, &uid).await? {
+        audit::log(
+            &s,
+            &o.id,
+            &format!("user:{email}"),
+            "user.password_reset",
+            &email,
+            "",
+        )
+        .await;
+    }
+    crate::email::send(
+        &s,
+        &email,
+        "Your HSIP password was changed",
+        "The password for your HSIP account was just changed and every device was signed out.\n\nIf this was not you, reset the password again now and check who can read your email.",
+    )
+    .await;
+    Ok(Json(json!({ "ok": true })))
 }
 
 #[derive(Deserialize)]

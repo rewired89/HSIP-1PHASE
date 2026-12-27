@@ -82,6 +82,8 @@ GET  /v1/checkpoints       signed stream heads (?stream=&after_seq=&limit=), kee
 
 Public (no auth): `POST /v1/verify` (bundle or evidence pack), `POST /v1/verify/match` (compare original content with a bundle), `GET /v1/public/shares/:token`, `GET /v1/public/orgs/:slug` (published key), `POST /v1/leads`, `GET /v1/meta` (plans and services), `GET /health`.
 
+Password reset (no session): `POST /v1/auth/forgot-password {email}` emails a link (same answer for unknown addresses; 3 an hour per address, 10 per IP; 400 when `HSP_EMAIL_*` is unset, and the console then hides the link), `POST /v1/auth/reset-password {token, password}` sets the password. Links (`hsr_`) work once, for one hour, are stored only as SHA-256, and a reset signs the account out everywhere. API keys are not affected.
+
 Console API (Bearer `hss_...` session, under `/v1/orgs/:org/...`): overview, usage, streams (+ integrity check), proofs (list with filters, detail, share), shares, api-keys, members, invites, evidence (create, list, pack, printable report), plan-request, service-request. Accounts: `/v1/auth/{signup,login,logout,me,invite/:token,accept-invite}`, `POST /v1/orgs`.
 
 Operator (Bearer `HSP_OPERATOR_KEY`): `/v1/operator/{overview,leads,orgs/:id/plan,orgs/:id/status}`.

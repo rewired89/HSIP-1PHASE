@@ -159,6 +159,30 @@ async fn core_flow_on_postgres() {
     assert_eq!(i["intact"], true, "{i}");
     assert_eq!(i["checked"], 6 + ok);
 
+    // Password reset: the link is stored hashed, works once, ends sessions.
+    sqlx::query("INSERT INTO password_resets (token_hash, user_id, created_at, expires_at) SELECT $1, id, $2, $3 FROM users WHERE email = $4")
+        .bind(hsip_platform::crypto::sha256_hex("hsr_pg"))
+        .bind(1_i64)
+        .bind(i64::MAX)
+        .bind("owner@pg.test")
+        .execute(&e.state.db)
+        .await
+        .unwrap();
+    let body = json!({"token": "hsr_pg", "password": "a-brand-new-password"});
+    for want in [StatusCode::OK, StatusCode::BAD_REQUEST] {
+        let (st, v) = call(
+            &e.app,
+            "POST",
+            "/v1/auth/reset-password",
+            None,
+            Some(body.clone()),
+        )
+        .await;
+        assert_eq!(st, want, "{v}");
+    }
+    let (st, _) = call(&e.app, "GET", "/v1/auth/me", Some(&t.token), None).await;
+    assert_eq!(st, StatusCode::UNAUTHORIZED);
+
     sqlx::query(sqlx::AssertSqlSafe(format!(
         "DROP DATABASE {dbname} WITH (FORCE)"
     )))
