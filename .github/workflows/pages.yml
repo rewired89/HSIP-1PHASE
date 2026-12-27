@@ -1,14 +1,9 @@
 name: Site (landing page and Proof Check)
 
+# Manual only: GitHub Pages is switched off for this repository and the hosted
+# platform is the public site. To bring it back, enable Pages (source: GitHub
+# Actions) in the repository settings, then run this or restore the push trigger.
 on:
-  push:
-    branches: [main]
-    paths:
-      - "verifier/**"
-      - "site/**"
-      - "console/src/styles.css"
-      - "docs/examples/prove/**"
-      - ".github/workflows/pages.yml"
   workflow_dispatch:
 
 permissions:
