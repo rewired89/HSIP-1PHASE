@@ -9,7 +9,7 @@ RUN npm ci
 COPY console/ ./
 RUN npm run build
 
-FROM rust:1-slim AS build
+FROM rust:1-slim-trixie AS build
 RUN apt-get update && apt-get install -y --no-install-recommends pkg-config build-essential \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
@@ -19,15 +19,19 @@ COPY --from=console /app/console/dist ./console/dist
 RUN cargo build --release -p hsip-platform --features embed-console \
     && cargo build --release -p hsip-proof
 
-FROM debian:bookworm-slim
+FROM debian:trixie-slim
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl \
     && rm -rf /var/lib/apt/lists/* \
     && useradd --system --create-home --home-dir /data hsip
 COPY --from=build /src/target/release/hsip-platform /usr/local/bin/hsip-platform
 COPY --from=build /src/target/release/hsip-proof /usr/local/bin/hsip-proof
-USER hsip
-ENV HSP_DATA_DIR=/data HSP_BIND=0.0.0.0:8080
-VOLUME /data
+# Hosted disks (Railway volumes) are mounted owned by root: take ownership of
+# /data, then run as the unprivileged `hsip` user. Already non-root: run as is.
+RUN printf '%s\n' '#!/bin/sh' 'set -e' \
+    'if [ "$(id -u)" = 0 ]; then mkdir -p "$HSP_DATA_DIR"; chown -R hsip "$HSP_DATA_DIR"; exec setpriv --reuid=hsip --regid=hsip --init-groups hsip-platform "$@"; fi' \
+    'exec hsip-platform "$@"' > /usr/local/bin/hsip-start && chmod 755 /usr/local/bin/hsip-start
+# PORT is replaced by the host (Railway, Fly.io); the server binds 0.0.0.0:$PORT.
+ENV HSP_DATA_DIR=/data PORT=8080
 EXPOSE 8080
-HEALTHCHECK --interval=30s --timeout=3s --start-period=10s CMD curl -fsS http://127.0.0.1:8080/health || exit 1
-ENTRYPOINT ["hsip-platform"]
+HEALTHCHECK --interval=30s --timeout=3s --start-period=10s CMD curl -fsS "http://127.0.0.1:${PORT}/health" || exit 1
+ENTRYPOINT ["hsip-start"]

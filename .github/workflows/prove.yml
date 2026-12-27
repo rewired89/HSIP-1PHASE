@@ -10,6 +10,7 @@ on:
       - "sdk/**"
       - "docs/examples/prove/**"
       - "console/**"
+      - "Dockerfile.platform"
       - ".github/workflows/prove.yml"
   pull_request:
     paths:
@@ -20,6 +21,7 @@ on:
       - "sdk/**"
       - "docs/examples/prove/**"
       - "console/**"
+      - "Dockerfile.platform"
 
 permissions:
   contents: read
@@ -75,6 +77,19 @@ jobs:
       - run: pip install pytest
       - run: python -m pytest -q
         working-directory: sdk/prove-python
+
+  docker-image:
+    # Builds the deploy image (Railway, Fly.io) and starts it on a root-owned
+    # disk with a non-default PORT, as Railway does. Nothing is pushed.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: docker build -f Dockerfile.platform -t hsip-ci .
+      - run: |
+          sudo mkdir -p /tmp/hsipdata
+          docker run -d --name hsip -p 4567:4567 -e PORT=4567 -v /tmp/hsipdata:/data hsip-ci
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4567/health && exit 0; sleep 1; done
+          docker logs hsip; exit 1
 
   dependency-audit:
     runs-on: ubuntu-latest
