@@ -638,9 +638,9 @@ pub async fn bundle_for(
 }
 
 pub async fn fetch_proof(db: &AnyPool, org_id: &str, proof_id: &str) -> ApiResult<ProofRow> {
-    let r = sqlx::query(&format!(
+    let r = sqlx::query(sqlx::AssertSqlSafe(format!(
         "SELECT {PROOF_COLS} FROM proofs WHERE id = $1 AND org_id = $2"
-    ))
+    )))
     .bind(proof_id)
     .bind(org_id)
     .fetch_optional(db)

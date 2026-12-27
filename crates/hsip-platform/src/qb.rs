@@ -74,12 +74,10 @@ impl Where {
     }
 }
 
-pub fn bind_args<'q>(
-    sql: &'q str,
-    args: &[Arg],
-    extra: &[i64],
-) -> Query<'q, Any, AnyArguments<'q>> {
-    let mut q = sqlx::query(sql);
+/// `sql` must be built from fixed text and this builder's `$n` placeholders
+/// only, never from caller input: that is what makes the assertion true.
+pub fn bind_args<'q>(sql: &str, args: &[Arg], extra: &[i64]) -> Query<'q, Any, AnyArguments> {
+    let mut q = sqlx::query(sqlx::AssertSqlSafe(sql));
     for a in args {
         q = match a {
             Arg::S(s) => q.bind(s.clone()),

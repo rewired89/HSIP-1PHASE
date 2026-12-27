@@ -223,10 +223,10 @@ const ADD_COLUMNS: &[&str] = &[
 
 pub async fn run_migrations(pool: &AnyPool) -> Result<()> {
     for stmt in SCHEMA {
-        sqlx::query(stmt).execute(pool).await?;
+        sqlx::query(*stmt).execute(pool).await?;
     }
     for stmt in ADD_COLUMNS {
-        let _ = sqlx::query(stmt).execute(pool).await;
+        let _ = sqlx::query(*stmt).execute(pool).await;
     }
     Ok(())
 }

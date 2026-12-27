@@ -144,14 +144,14 @@ pub async fn overview(
     let now = now_ms();
     let base = "FROM proofs p JOIN streams st ON st.id = p.stream_id WHERE p.org_id = $1 AND st.kind = 'user'";
 
-    let total: i64 = sqlx::query(&format!("SELECT COUNT(*) {base}"))
+    let total: i64 = sqlx::query(sqlx::AssertSqlSafe(format!("SELECT COUNT(*) {base}")))
         .bind(&org)
         .fetch_one(&s.db)
         .await?
         .try_get(0)?;
-    let anchored: i64 = sqlx::query(&format!(
+    let anchored: i64 = sqlx::query(sqlx::AssertSqlSafe(format!(
         "SELECT COUNT(*) {base} AND p.anchor_id IS NOT NULL"
-    ))
+    )))
     .bind(&org)
     .fetch_one(&s.db)
     .await?
@@ -163,9 +163,9 @@ pub async fn overview(
     let d_start = now / day - 29;
 
     let mut hourly = vec![0_i64; 24];
-    for r in sqlx::query(&format!(
+    for r in sqlx::query(sqlx::AssertSqlSafe(format!(
         "SELECT p.created_at / {hour} AS b, COUNT(*) {base} AND p.created_at >= $2 GROUP BY b"
-    ))
+    )))
     .bind(&org)
     .bind(h_start * hour)
     .fetch_all(&s.db)
@@ -178,9 +178,9 @@ pub async fn overview(
         }
     }
     let mut daily = vec![0_i64; 30];
-    for r in sqlx::query(&format!(
+    for r in sqlx::query(sqlx::AssertSqlSafe(format!(
         "SELECT p.created_at / {day} AS b, COUNT(*) {base} AND p.created_at >= $2 GROUP BY b"
-    ))
+    )))
     .bind(&org)
     .bind(d_start * day)
     .fetch_all(&s.db)
@@ -197,7 +197,7 @@ pub async fn overview(
         let sql = format!("SELECT p.{col}, COUNT(*) AS c {base} AND p.created_at >= $2 GROUP BY p.{col} ORDER BY c DESC LIMIT 6");
         let (s2, org2) = (s.clone(), org.clone());
         async move {
-            let rows = sqlx::query(&sql)
+            let rows = sqlx::query(sqlx::AssertSqlSafe(sql.as_str()))
                 .bind(&org2)
                 .bind(now - 30 * day)
                 .fetch_all(&s2.db)
@@ -219,9 +219,9 @@ pub async fn overview(
         .map(|c| format!("p.{}", c.trim()))
         .collect::<Vec<_>>()
         .join(", ");
-    let recent_rows = sqlx::query(&format!(
+    let recent_rows = sqlx::query(sqlx::AssertSqlSafe(format!(
         "SELECT {cols} {base} ORDER BY p.created_at DESC, p.seq DESC LIMIT 8"
-    ))
+    )))
     .bind(&org)
     .fetch_all(&s.db)
     .await?;

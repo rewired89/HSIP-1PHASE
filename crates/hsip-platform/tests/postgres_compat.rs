@@ -25,7 +25,7 @@ async fn core_flow_on_postgres() {
         .connect(&admin_url)
         .await
         .unwrap();
-    sqlx::query(&format!("CREATE DATABASE {dbname}"))
+    sqlx::query(sqlx::AssertSqlSafe(format!("CREATE DATABASE {dbname}")))
         .execute(&admin)
         .await
         .unwrap();
@@ -159,8 +159,10 @@ async fn core_flow_on_postgres() {
     assert_eq!(i["intact"], true, "{i}");
     assert_eq!(i["checked"], 6 + ok);
 
-    sqlx::query(&format!("DROP DATABASE {dbname} WITH (FORCE)"))
-        .execute(&admin)
-        .await
-        .ok();
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "DROP DATABASE {dbname} WITH (FORCE)"
+    )))
+    .execute(&admin)
+    .await
+    .ok();
 }

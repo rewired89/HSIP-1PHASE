@@ -62,9 +62,9 @@ pub async fn create(
         title.chars().take(120).collect()
     };
 
-    let rows = sqlx::query(&format!(
+    let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
         "SELECT {PROOF_COLS} FROM proofs WHERE stream_id = $1 AND org_id = $2 AND created_at >= $3 AND created_at <= $4 ORDER BY seq ASC LIMIT $5"
-    ))
+    )))
     .bind(&r.stream_id).bind(&org).bind(from).bind(to).bind(cap + 1)
     .fetch_all(&s.db).await?;
     if rows.is_empty() {

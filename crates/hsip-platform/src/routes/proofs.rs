@@ -535,7 +535,7 @@ pub async fn integrity(
     let mut break_at: Option<(i64, &'static str)> = None;
     let mut truncated = false;
     'outer: loop {
-        let rows = sqlx::query(&format!("SELECT {PROOF_COLS} FROM proofs WHERE stream_id = $1 AND seq > $2 ORDER BY seq ASC LIMIT 500"))
+        let rows = sqlx::query(sqlx::AssertSqlSafe(format!("SELECT {PROOF_COLS} FROM proofs WHERE stream_id = $1 AND seq > $2 ORDER BY seq ASC LIMIT 500")))
             .bind(&sid).bind(after).fetch_all(&s.db).await?;
         if rows.is_empty() {
             break;

@@ -156,9 +156,9 @@ pub async fn report(
 
     let info = engine::org_info(&s.db, &org).await?;
     let cap = plans::get(&info.plan).evidence_max_proofs;
-    let rows = sqlx::query(&format!(
+    let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
         "SELECT {PROOF_COLS} FROM proofs WHERE org_id = $1 AND stream_id = $2 AND actor = $3 AND created_at >= $4 AND created_at <= $5 ORDER BY seq ASC LIMIT $6"
-    ))
+    )))
     .bind(&org)
     .bind(&q.stream_id)
     .bind(&m.body.agent)
