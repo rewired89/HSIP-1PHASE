@@ -41,4 +41,4 @@ Open `https://<your domain>/health` (should say ok), then the domain itself, sig
 - Railway bills for running time and disk. One small service with a 1 GB volume is the smallest setup; check the Usage page after a few days.
 - One machine, SQLite on the volume. Back up the volume (Railway volume backups) and keep the master key outside Railway too.
 - `x-real-ip` is the header Railway's public edge sets for the visitor's address. Railway's own forum says this is not a written guarantee, so per-IP limits are best effort.
-- Plans and prices come from `crates/hsip-platform/src/plans.rs` (Starter is free: 1,000 proofs a month, 2 streams, 2 seats). The paid prices there are placeholders until the owner sets them; payment is off until Stripe is configured.
+- Plans and prices come from `crates/hsip-platform/src/plans.rs` (Starter is free: 1,000 proofs a month, 2 streams, 2 seats). The paid prices there (Team $79, Business $399 a month) are confirmed by the owner; payment is off until Stripe is configured.

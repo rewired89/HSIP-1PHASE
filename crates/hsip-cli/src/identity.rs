@@ -4,18 +4,14 @@ use axum::{
     routing::{get, post},
     Json, Router,
 };
-use hmac::{Hmac, Mac};
-use jwt::{Header, SignWithKey, Token};
+use jsonwebtoken::{encode, EncodingKey, Header};
 use once_cell::sync::Lazy;
 use serde::{Deserialize, Serialize};
-use sha2::Sha256;
 use std::{
     net::SocketAddr,
     time::{SystemTime, UNIX_EPOCH},
 };
 use tokio::net::TcpListener;
-
-type HmacSha256 = Hmac<Sha256>;
 
 static HSIP_KEY: Lazy<Vec<u8>> = Lazy::new(|| {
     let k = std::env::var("HSIP_LOCAL_JWT_KEY_HEX").unwrap_or_else(|_| {
@@ -79,13 +75,17 @@ async fn token(Json(req): Json<TokenReq>) -> impl IntoResponse {
         "aud": req.aud.unwrap_or_else(|| "http://localhost".into())
     });
 
-    let key = HmacSha256::new_from_slice(&HSIP_KEY).unwrap();
-    let signed = Token::new(Header::default(), claims)
-        .sign_with_key(&key)
-        .unwrap();
-    let token_str: String = signed.into(); // 👈 convert to String
+    Json(TokenResp {
+        token: sign_claims(&claims, &HSIP_KEY).unwrap(),
+    })
+}
 
-    Json(TokenResp { token: token_str })
+/// HS256 (HMAC-SHA256) token over `claims`.
+fn sign_claims(
+    claims: &serde_json::Value,
+    key: &[u8],
+) -> Result<String, jsonwebtoken::errors::Error> {
+    encode(&Header::default(), claims, &EncodingKey::from_secret(key))
 }
 
 async fn demo() -> impl IntoResponse {
@@ -114,4 +114,37 @@ document.getElementById('btn').onclick = async () => {
 </script>
 "#,
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::sign_claims;
+    use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
+    use hmac::{Hmac, Mac};
+    use sha2::Sha256;
+
+    /// Checked with plain HMAC-SHA256, independently of the JWT library.
+    #[test]
+    fn token_is_hs256_over_the_claims() {
+        let claims = serde_json::json!({"iss": "hsip://local", "exp": 1});
+        let token = sign_claims(&claims, b"test-key").unwrap();
+        let (signed, sig) = token.rsplit_once('.').unwrap();
+        let sig = URL_SAFE_NO_PAD.decode(sig).unwrap();
+        let verify = |key: &[u8]| {
+            let mut mac = Hmac::<Sha256>::new_from_slice(key).unwrap();
+            mac.update(signed.as_bytes());
+            mac.verify_slice(&sig).is_ok()
+        };
+        assert!(verify(b"test-key"));
+        assert!(!verify(b"other-key"));
+
+        let part = |i: usize| -> serde_json::Value {
+            let b = URL_SAFE_NO_PAD
+                .decode(token.split('.').nth(i).unwrap())
+                .unwrap();
+            serde_json::from_slice(&b).unwrap()
+        };
+        assert_eq!(part(0)["alg"], "HS256");
+        assert_eq!(part(1), claims);
+    }
 }
