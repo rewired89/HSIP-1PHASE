@@ -24,6 +24,19 @@ pub fn month_key(ms: i64) -> String {
         .unwrap_or_default()
 }
 
+/// SQLite URL for a database file. Uses `sqlite:<path>`, not `sqlite://<path>`:
+/// with `//` a Windows path such as `C:\data` is read as host `C` and port `\data`.
+#[must_use]
+pub fn sqlite_file_url(path: &std::path::Path) -> String {
+    let p = path
+        .display()
+        .to_string()
+        .replace('%', "%25")
+        .replace('?', "%3F")
+        .replace('#', "%23");
+    format!("sqlite:{p}?mode=rwc")
+}
+
 pub async fn connect(url: &str) -> Result<AnyPool> {
     sqlx::any::install_default_drivers();
     // In-memory SQLite is one database per connection.

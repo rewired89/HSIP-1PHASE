@@ -679,7 +679,7 @@ async fn concurrent_ingest_never_forks_the_chain() {
     let dir = std::env::temp_dir().join(format!("hsp-test-{}", uuid::Uuid::new_v4()));
     std::fs::create_dir_all(&dir).unwrap();
     let mut cfg = Config::for_tests();
-    cfg.database_url = format!("sqlite://{}/t.db?mode=rwc", dir.display());
+    cfg.database_url = hsip_platform::db::sqlite_file_url(&dir.join("t.db"));
     let state = AppState::new(cfg).await.unwrap();
     let e = Env {
         app: app(state.clone()),

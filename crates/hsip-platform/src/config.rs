@@ -76,7 +76,7 @@ impl Config {
             (None, None) => "127.0.0.1:8080".into(),
         };
         let database_url = env("DATABASE_URL")
-            .unwrap_or_else(|| format!("sqlite://{}/platform.db?mode=rwc", data_dir.display()));
+            .unwrap_or_else(|| crate::db::sqlite_file_url(&data_dir.join("platform.db")));
         let public_url = env("HSP_PUBLIC_URL")
             .unwrap_or_else(|| format!("http://{}", bind.replace("0.0.0.0", "127.0.0.1")))
             .trim_end_matches('/')
